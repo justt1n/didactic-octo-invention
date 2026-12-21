@@ -1,5 +1,8 @@
-import { PenLine } from 'lucide-react'
+import { ClipboardPaste, PenLine } from 'lucide-react'
+import { useState } from 'react'
 import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
@@ -18,6 +21,8 @@ type Props = {
   values: Values
   setValues: (v: Values) => void
   onGenerate: (batch: Values[]) => void
+  /** a prompt copied from the web, with its parameters; resolves false when nothing in it was usable */
+  onImport: (text: string) => Promise<boolean>
 }
 
 const ABOUT: Record<Engine, string> = {
@@ -29,7 +34,9 @@ const ABOUT: Record<Engine, string> = {
  * Mô tả tự nhiên: a plain-sentence description run on Z-Image-Turbo or Anima (docs/DESIGN_NATURAL_SCREEN.md). Each
  * engine keeps its own form; jobs carry step 'natural' and `engine`, so buildPrompt fills that engine's app.json graph.
  */
-export function NaturalPage({ cfg, engine, setEngine, values, setValues, onGenerate }: Props) {
+export function NaturalPage({ cfg, engine, setEngine, values, setValues, onGenerate, onImport }: Props) {
+  const [pasting, setPasting] = useState(false)
+  const [pasted, setPasted] = useState('')
   const n = cfg[engine]
   const fields = n?.fields ?? []
   const field = (id: string) => fields.find((f) => f.id === id)
@@ -66,7 +73,18 @@ export function NaturalPage({ cfg, engine, setEngine, values, setValues, onGener
         </div>
       )}
       <div className="space-y-2">
-        <Label htmlFor="natural-prompt">Mô tả</Label>
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor="natural-prompt">Mô tả</Label>
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5"
+            onClick={() => setPasting(true)}
+            title="Dán nguyên khối prompt + thông số chép từ Civitai, A1111, Forge"
+          >
+            <ClipboardPaste /> Dán prompt từ web
+          </Button>
+        </div>
         <Textarea
           id="natural-prompt"
           className="min-h-32 text-base md:text-sm"
@@ -143,6 +161,32 @@ export function NaturalPage({ cfg, engine, setEngine, values, setValues, onGener
       <div className="flex justify-end">
         <RunButton label={count > 1 ? `Tạo ${count} ảnh` : 'Tạo ảnh'} icon={<PenLine />} onClick={generate} disabled={!prompt.trim()} />
       </div>
+      <Dialog open={pasting} onOpenChange={setPasting}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogTitle>Dán prompt từ web</DialogTitle>
+          <DialogDescription>
+            Chép nguyên khối "generation data" từ Civitai, A1111 hay Forge: prompt, dòng Negative prompt và dòng Steps, Sampler, Seed… App tự chọn bộ máy theo
+            model ghi trong đó (Anima, Z-Image, hoặc SDXL ở Tạo ảnh) rồi điền sẵn; bạn xem lại rồi mới bấm Tạo ảnh.
+          </DialogDescription>
+          <Textarea
+            className="min-h-48 font-mono text-xs"
+            value={pasted}
+            onChange={(e) => setPasted(e.target.value)}
+            placeholder={
+              'masterpiece, best quality, 1girl, ...\nNegative prompt: worst quality, ...\nSteps: 26, CFG scale: 4.5, Sampler: Euler a, Seed: 123, Model: ...'
+            }
+            autoFocus
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setPasting(false)}>
+              Huỷ
+            </Button>
+            <Button disabled={!pasted.trim()} onClick={() => void onImport(pasted).then((ok) => ok && (setPasting(false), setPasted('')))}>
+              Nạp vào form
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
