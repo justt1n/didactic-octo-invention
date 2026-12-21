@@ -4529,6 +4529,15 @@
           "206.vae_name"
         ],
         "info": "File ae.safetensors (VAE của Flux, ~330 MB) bỏ vào data/models/vae."
+      },
+      {
+        "id": "loras",
+        "label": "LoRA",
+        "group": "model",
+        "type": "loras",
+        "family": "zimage",
+        "default": "[]",
+        "info": "LoRA huấn luyện cho Z-Image (trên Civitai: Base model ZImageTurbo), bỏ vào data/models/loras. LoRA SDXL không dùng được ở đây. Workflow mẫu dùng độ mạnh khoảng 0.3."
       }
     ],
     "workflow": {

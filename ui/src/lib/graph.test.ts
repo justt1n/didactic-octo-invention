@@ -403,3 +403,17 @@ test('Mô tả tự nhiên fills the Z-Image graph, appends the adult sentence a
   // an SDXL form is untouched by the natural section
   expect(buildPrompt(cfg, defaults(cfg))['201']).toBeUndefined()
 })
+
+test('Mô tả tự nhiên LoRAs sit between the Z-Image loaders and every reader', () => {
+  const loras = JSON.stringify([
+    { name: 'a.safetensors', strength: 0.3 },
+    { name: 'b.safetensors', strength: 0.6 },
+  ])
+  const g = buildPrompt(cfg, { ...naturalDefaults(cfg), prompt: 'A woman', loras })
+  expect(g['930'].inputs).toMatchObject({ model: ['201', 0], clip: ['202', 0], lora_name: 'a.safetensors', strength_model: 0.3, strength_clip: 0.3 })
+  expect(g['931'].inputs).toMatchObject({ model: ['930', 0], clip: ['930', 1], strength_model: 0.6 })
+  expect(g['207'].inputs.model).toEqual(['931', 0])
+  expect(g['203'].inputs.clip).toEqual(['931', 1])
+  expect(g['214'].inputs).toMatchObject({ clip: ['931', 1] })
+  expect(buildPrompt(cfg, { ...naturalDefaults(cfg), prompt: 'A woman' })['930']).toBeUndefined()
+})

@@ -296,12 +296,42 @@ export const naturalDefaults = (cfg: AppConfig): Values => ({
   step: NATURAL,
 })
 
-/** The Z-Image graph: fields, then the locked adult sentence, then guardGraph like every job. */
+/**
+ * LoRAs between the Z-Image loaders and everything that reads them (sampler, prompt, face fix), model and text
+ * encoder at the same strength. Node ids from 930, clear of the graph's own 201–215.
+ */
+function chainLoras(g: Graph, loras: Lora[]) {
+  const unet = Object.keys(g).find((k) => g[k].class_type === 'UNETLoader')
+  const clip = Object.keys(g).find((k) => g[k].class_type === 'CLIPLoader')
+  if (!unet || !clip || !loras.length) return
+  let out: [Link, Link] = [
+    [unet, 0],
+    [clip, 0],
+  ]
+  const added = new Set<string>()
+  loras.forEach((l, i) => {
+    const id = String(930 + i)
+    g[id] = { class_type: 'LoraLoader', inputs: { model: out[0], clip: out[1], lora_name: l.name, strength_model: l.strength, strength_clip: l.strength } }
+    out = [
+      [id, 0],
+      [id, 1],
+    ]
+    added.add(id)
+  })
+  for (const [id, n] of Object.entries(g)) {
+    if (added.has(id)) continue
+    for (const [k, v] of Object.entries(n.inputs))
+      if (Array.isArray(v) && (v[0] === unet || v[0] === clip) && v[1] === 0) n.inputs[k] = v[0] === unet ? out[0] : out[1]
+  }
+}
+
+/** The Z-Image graph: fields, toggles, LoRAs, then the locked adult sentence, then guardGraph like every job. */
 function buildNatural(cfg: AppConfig, values: Values): Graph {
   const n = cfg.natural!
   const g: Graph = structuredClone(n.workflow)
   fillFields(g, n.fields, values)
   applyToggles(g, n.toggles ?? [], values)
+  chainLoras(g, lorasOf(values))
   const [node, input] = n.locked.target.split('.')
   const text = String(g[node]?.inputs[input] ?? '').trim()
   if (g[node]) g[node].inputs[input] = [text, n.locked.text].filter(Boolean).join(text && !/[.!?]$/.test(text) ? '. ' : ' ')

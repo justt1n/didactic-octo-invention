@@ -67,12 +67,12 @@ export function FileField({ f, value, onChange, empty }: { f: Field; value: stri
   )
 }
 
-function LoraList({ cfg, f, values, setValues }: { cfg: AppConfig; f: Field; values: Values; setValues: (v: Values) => void }) {
+export function LoraList({ cfg, f, values, setValues }: { cfg: AppConfig; f: Field; values: Values; setValues: (v: Values) => void }) {
   const files = useFiles('loras')
   const loras = lorasOf(values)
-  // LoRAs the graph already loads itself (the speed LoRA), so they are not added twice
-  const busy = Object.values(cfg.workflow).flatMap((n) => (n.class_type.startsWith('LoraLoader') ? [String(n.inputs.lora_name)] : []))
-  const free = files?.filter((m) => ok(m) && !busy.includes(m.name)) ?? []
+  // LoRAs the SDXL graph already loads itself (the speed LoRA), so they are not added twice
+  const busy = f.family && f.family !== 'sdxl' ? [] : Object.values(cfg.workflow).flatMap((n) => (n.class_type.startsWith('LoraLoader') ? [String(n.inputs.lora_name)] : []))
+  const free = files?.filter((m) => ok(m, f.family) && !busy.includes(m.name)) ?? []
   const put = (next: Lora[]) => setValues({ ...values, loras: JSON.stringify(next) })
   const edit = (i: number, l: Partial<Lora>) => put(loras.map((x, j) => (j === i ? { ...x, ...l } : x)))
   return (
@@ -83,7 +83,7 @@ function LoraList({ cfg, f, values, setValues }: { cfg: AppConfig; f: Field; val
           <div className="flex gap-1.5">
             <select value={l.name} onChange={(e) => edit(i, { name: e.target.value })} aria-label={`LoRA ${i + 1}`} className={selectCls}>
               {files && !files.some((m) => m.name === l.name) && <option value={l.name}>{l.name} (không thấy file)</option>}
-              {files && <FileOptions files={files} busy={busy} />}
+              {files && <FileOptions files={files} busy={busy} family={f.family} />}
             </select>
             <Button variant="ghost" size="icon" onClick={() => put(loras.filter((_, j) => j !== i))} aria-label={`Bỏ LoRA ${l.name}`} title="Bỏ LoRA này">
               <X />
@@ -99,7 +99,7 @@ function LoraList({ cfg, f, values, setValues }: { cfg: AppConfig; f: Field; val
       <Button variant="outline" size="sm" disabled={!free.length} onClick={() => put([...loras, { name: free[0].name, strength: 0.8 }])}>
         <Plus /> Thêm LoRA
       </Button>
-      {files && !free.length && <p className="text-muted-foreground text-xs">Chưa có LoRA SDXL nào: thả file .safetensors vào models/loras rồi mở lại bảng này.</p>}
+      {files && !free.length && <p className="text-muted-foreground text-xs">Chưa có LoRA {f.family === 'zimage' ? 'Z-Image' : 'SDXL'} nào: thả file .safetensors vào models/loras rồi mở lại bảng này.</p>}
     </div>
   )
 }

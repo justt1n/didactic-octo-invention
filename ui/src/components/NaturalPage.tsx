@@ -5,7 +5,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { Pills, RunButton } from '@/components/Controls'
 import { FieldRenderer, randomSeed } from '@/components/FieldRenderer'
-import { FileField } from '@/components/ModelPanel'
+import { FileField, LoraList } from '@/components/ModelPanel'
 import { NATURAL, type AppConfig, type Values } from '@/lib/graph'
 import { minorWordsIn } from '@/lib/reveal'
 
@@ -102,7 +102,7 @@ export function NaturalPage({ cfg, values, setValues, onGenerate }: Props) {
         ))}
       </div>
       <details open className="rounded-lg border px-3 py-2">
-        <summary className="cursor-pointer text-sm font-medium">Model Z-Image (3 file)</summary>
+        <summary className="cursor-pointer text-sm font-medium">Model Z-Image (3 file) và LoRA</summary>
         <div className="space-y-3 pt-3">
           {fields
             .filter((f) => f.type === 'file')
@@ -111,6 +111,11 @@ export function NaturalPage({ cfg, values, setValues, onGenerate }: Props) {
                 <FileField f={f} value={String(values[f.id] ?? f.default)} onChange={(v) => set(f.id, v)} />
                 {f.info && <p className="text-muted-foreground text-xs">{f.info}</p>}
               </div>
+            ))}
+          {fields
+            .filter((f) => f.type === 'loras')
+            .map((f) => (
+              <LoraList key={f.id} cfg={cfg} f={f} values={values} setValues={setValues} />
             ))}
         </div>
       </details>

@@ -212,6 +212,9 @@ def _arch(path, lora=False):
         if has("conditioner.embedders.0.model"):
             return "sdxl-refiner"
         return "sd15" if has("cond_stage_model") else "unknown"
+    # LoRA: Z-Image (DiT with plain `layers.N`, peft or kohya names) before the SDXL / SD1.5 checks below
+    if has("diffusion_model.layers.", "lora_unet_layers_", "transformer.layers."):
+        return "zimage"
     # LoRA: kohya SDXL uses input/output_blocks and te1/te2; diffusers SDXL has 10-deep transformer blocks
     # and no attention in down block 0, which SD1.5 has (along with a 4th down block).
     if has("lora_te2_", "text_encoder_2", "input_blocks", "output_blocks", "transformer_blocks_9", "transformer_blocks.9"):
