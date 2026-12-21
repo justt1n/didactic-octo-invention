@@ -3923,6 +3923,11 @@
               "id": "study",
               "label": "Cận đường nét",
               "tags": "fine art body study, tight crop, shallow depth of field"
+            },
+            {
+              "id": "high",
+              "label": "Cao chéo xuống",
+              "tags": "high angle shot, from above, looking up at viewer"
             }
           ]
         },
@@ -4009,6 +4014,41 @@
               "id": "bathing",
               "label": "Tắm",
               "tags": "bathing, partially submerged"
+            },
+            {
+              "id": "on_stomach",
+              "label": "Nằm sấp",
+              "tags": "lying on stomach"
+            },
+            {
+              "id": "stomach_legs",
+              "label": "Nằm sấp co chân",
+              "tags": "lying on stomach, legs up, feet crossed"
+            },
+            {
+              "id": "hair_spread",
+              "label": "Nằm xoã tóc",
+              "tags": "lying on back, hair spread out"
+            },
+            {
+              "id": "wariza",
+              "label": "Ngồi bệt",
+              "tags": "wariza, sitting on floor"
+            },
+            {
+              "id": "seiza",
+              "label": "Quỳ ngồi",
+              "tags": "seiza, sitting on heels"
+            },
+            {
+              "id": "all_fours",
+              "label": "Chống tay bò",
+              "tags": "on all fours"
+            },
+            {
+              "id": "bent_over",
+              "label": "Chổng lưng",
+              "tags": "bent over, arched back"
             }
           ]
         },
