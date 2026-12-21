@@ -1085,6 +1085,8 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
   // source: an image tool, whose picker moves to the side panel in the Pro layout
   type PageDef = {
     title: string
+    /** Pro: controls across the top of the main column (as in the classic layout) instead of the side panel */
+    wide?: boolean
     controls: React.ReactNode
     results: React.ReactNode
     resultsTitle?: string
@@ -1093,6 +1095,7 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
   const pages: Partial<Record<View, PageDef>> = {
     studio: {
       title: 'Tạo ảnh',
+      wide: true,
       controls: (
         <StudioComposer
           editTier={editTier}
@@ -1338,7 +1341,7 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
   )
 
   // Pro: icon rail | control panel (the page's form, or an image tool's source picker) | results
-  const panel = def && (def.source ? <SourceChoices compact files={files} meta={meta} {...def.source} /> : def.controls)
+  const panel = def && !def.wide && (def.source ? <SourceChoices compact files={files} meta={meta} {...def.source} /> : def.controls)
   const pro = (
     <div
       className={`text-foreground flex min-h-svh flex-col lg:grid lg:h-svh ${panel ? 'lg:grid-cols-[72px_380px_minmax(0,1fr)]' : 'lg:grid-cols-[72px_minmax(0,1fr)]'}`}
@@ -1377,6 +1380,12 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
         {def && (
           <div className="space-y-4 px-5 pb-8 lg:px-6">
             <div className="bg-background/90 sticky top-0 z-10 -mx-5 px-5 pt-4 pb-2 backdrop-blur lg:-mx-6 lg:px-6">{liveBar}</div>
+            {def.wide && (
+              <>
+                <h1 className="pro-label">{def.title}</h1>
+                {def.controls}
+              </>
+            )}
             {def.source && <SourceInPanel.Provider value>{def.controls}</SourceInPanel.Provider>}
             <div className="flex items-center justify-between gap-3">
               <h2 className="pro-label">{def.resultsTitle ?? 'Kết quả'}</h2>

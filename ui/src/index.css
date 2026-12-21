@@ -190,21 +190,21 @@ html.pro {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
 
-/* Pro layout: the option tiles become a one-column list in the narrow panel, each panel opening under its own row.
-   Unlayered so it wins over the tiles' utility classes. */
-html.pro .tile-grid {
+/* Pro layout: the option tiles become a one-column list in the narrow side panel, each panel opening under its own
+   row (a wide page in the main column keeps the square tiles). Unlayered so it wins over the tiles' utility classes. */
+html.pro aside .tile-grid {
   grid-template-columns: minmax(0, 1fr) !important;
   gap: 0.25rem;
 }
-html.pro .tile {
+html.pro aside .tile {
   @apply aspect-auto flex-row items-center justify-start gap-3 px-3 py-2.5;
 }
-html.pro .tile > span:first-child {
+html.pro aside .tile > span:first-child {
   @apply justify-start gap-1.5;
 }
-html.pro .tile > span:last-child > span:last-child {
+html.pro aside .tile > span:last-child > span:last-child {
   @apply mt-0.5 line-clamp-1;
 }
-html.pro .tile-panel {
+html.pro aside .tile-panel {
   @apply order-none p-3;
 }
