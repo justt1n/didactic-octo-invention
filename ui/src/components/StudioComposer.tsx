@@ -40,6 +40,7 @@ import {
   applyBuilder,
   blankForm,
   builderState,
+  NO_BASE,
   catalogState,
   lorasOf,
   stateFromRecord,
@@ -52,7 +53,7 @@ import {
   type Values,
 } from '@/lib/graph'
 import { promptsOf, tagSet } from '@/lib/prompt'
-import { clashesOf, diversify, randomState } from '@/lib/random'
+import { clashesOf, diversify, randomState, undrawn } from '@/lib/random'
 import { levelLabel } from '@/lib/reveal'
 
 // presets used to live in this browser's localStorage; moved once to user/default/ on first load
@@ -115,7 +116,7 @@ export function StudioComposer({ cfg, values, setValues, onGenerate, chars, onMa
     setValues(applyBuilder(cfg.builders, 'outfit', { ...values, outfitName: name, level: level ?? values.level }, st))
   // free text typed in the menu: no picks, no saved name, only the builder's extra text
   const outfitSt = builderState(cfg.builders, 'outfit', values)
-  const freeOutfit = !values.outfitName && Object.keys(outfitSt).every((k) => k === 'extra')
+  const freeOutfit = !values.outfitName && Object.keys(outfitSt).every((k) => k === 'extra' || k === NO_BASE)
   const randomOutfit = !!values.randomOutfit
   const size = cfg.fields.find((f) => f.id === 'size')
   const girls = cfg.fields.find((f) => f.id === 'girls')
@@ -153,7 +154,7 @@ export function StudioComposer({ cfg, values, setValues, onGenerate, chars, onMa
   const settled = tagSet(promptsOf(graphOf(sceneB ? withExtra(cfg, sceneB, values, '') : { ...values, scene: '' })).positive[0]?.text ?? '')
 
   // semi-random redraws its attributes anyway, so only what stays can clash
-  const clash = clashesOf(cfg, values.diverse ? diversify(cfg, values, () => 0.99) : values)
+  const clash = clashesOf(cfg, values.diverse ? undrawn(cfg, values) : values)
   const runLabel = count > 1 ? `Tạo ${count} ảnh` : 'Tạo ảnh'
   const run = () => (setReview(false), generate())
 

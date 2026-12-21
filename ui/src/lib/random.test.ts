@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
-import { buildPrompt, defaults, type AppConfig } from './graph'
+import { applyBuilder, buildPrompt, builderState, defaults, type AppConfig } from './graph'
 import { promptsOf } from './prompt'
-import { CLASHES, clashesOf, diversify, fixedForm, randomForm } from './random'
+import { CLASHES, clashesOf, diversify, fixedForm, randomForm, undrawn } from './random'
 
 const cfg: AppConfig = JSON.parse(readFileSync(new URL('../../../app.json', import.meta.url), 'utf8'))
 // deterministic rng
@@ -97,4 +97,12 @@ test('typed text takes its attribute: no second time of day, gaze or hair length
   expect(forms('looking at viewer').filter((f) => f['b.scene.gaze'])).toEqual([])
   expect(forms('short hair').filter((f) => f['b.character.hairlen'])).toEqual([])
   expect(forms('').filter((f) => f['b.character.race'] === 'ghost')).toEqual([])
+})
+
+test('semi-random warns only about picks that stay: a redrawn gaze never clashes with the vibe', () => {
+  const d = defaults(cfg)
+  const v = applyBuilder(cfg.builders, 'character', d, { ...builderState(cfg.builders, 'character', d), vibe: 'seductive' })
+  const dreamy = applyBuilder(cfg.builders, 'scene', v, { ...builderState(cfg.builders, 'scene', v), gaze: 'dreamy' })
+  expect(clashesOf(cfg, dreamy).length).toBeGreaterThan(0)
+  expect(clashesOf(cfg, undrawn(cfg, dreamy))).toEqual([])
 })

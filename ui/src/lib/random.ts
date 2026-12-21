@@ -257,7 +257,8 @@ const DIVERSE: Record<string, string[]> = { scene: ['shot', 'pose', 'action', 'g
  * The form with camera, pose or action, gaze, light, time and expression drawn again (rules of randomState). Hand-typed tags of those attributes are dropped from the free text so they don't fight
  * the draw; tags no option knows ("hand on railing") stay. A pose and an action fight (lying + sword dance): one of the two.
  */
-export function diversify(cfg: AppConfig, values: Values, rng: Rng = Math.random): Values {
+/** The form without what semi-random redraws: its picks, and its hand-typed tags (what stays is what can clash). */
+export function undrawn(cfg: AppConfig, values: Values): Values {
   let v = values
   for (const [b, ids] of Object.entries(DIVERSE)) {
     const bd = cfg.builders[b]
@@ -275,6 +276,11 @@ export function diversify(cfg: AppConfig, values: Values, rng: Rng = Math.random
         .join(', ')
     v = applyBuilder(cfg.builders, b, v, st)
   }
+  return v
+}
+
+export function diversify(cfg: AppConfig, values: Values, rng: Rng = Math.random): Values {
+  let v = undrawn(cfg, values)
   const taken = picksOf(cfg, v)
   const skip = rng() < 0.5 ? 'action' : 'pose'
   for (const [b, ids] of Object.entries(DIVERSE))
