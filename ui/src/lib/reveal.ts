@@ -1,4 +1,5 @@
 import type { AppConfig, Graph, Values } from './graph'
+import minorWords from '../../../config/minor_words.json'
 import { valueOf } from './prompt'
 
 /**
@@ -30,21 +31,12 @@ export const REVEAL_NODES = { level: '20', tier: '21', weight: '22', tags: '23',
 const round2 = (x: number) => Math.round(x * 100) / 100
 
 /**
- * Always in the negative and never allowed in a positive prompt, whatever app.json or Settings say. Kept in code,
- * not config, so no config edit and no Settings page can drop it.
+ * Always in the negative and never allowed in a positive prompt, whatever app.json or Settings say. The list lives in
+ * ../../../config/minor_words.json and is bundled at build time, so no app.json edit and no Settings page can drop it.
  */
-export const MINOR_BLOCK =
-  'child, kid, teenager, preteen, underage, loli, lolita, shota, toddler, infant, baby, schoolgirl, petite, flat chest, adolescent, school uniform'
-const UNDER_18 = '(?:1[0-7]|[1-9]|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)'
+export const MINOR_BLOCK = minorWords.negative.join(', ')
 // ponytail: word list, not a classifier; a misspelling or a synonym not listed here still gets through
-const MINOR_WORDS = new RegExp(
-  '\\b(?:(?:loli|shota|(?:pre-?)?teen|child|underage|adolescen|kindergarten|(?:pre-?)?pubescen|school(?:girl|boy|child))\\w*' +
-    '|kid(?:s|do)?|toddlers?|infants?|bab(?:y|ies)|petite|aged down|flat[ -]?chest(?:ed)?|minors?|tweens?|puberty|jk|students?' +
-    '|(?:young|little|small|tiny)[ -](?:girls?|boys?)|(?:little|younger|baby) (?:sisters?|brothers?)|imouto' +
-    '|(?:school|gym|sailor) uniforms?|serafuku|randoseru|(?:elementary|primary|middle|junior high|high) school(?:ers?)?' +
-    `|${UNDER_18}(?: ?yo| ?y\\/o|[ -]years?[ -]old)|aged ${UNDER_18})(?:-like)?\\b`,
-  'gi',
-)
+const MINOR_WORDS = new RegExp(`\\b(?:${minorWords.positive.join('|')})(?:-like)?\\b`, 'gi')
 /** Words that make the subject an adult; a negative must not carry them, or it would cancel the adult anchors. */
 const ADULT_WORDS = /\b(?:adults?|mature|wom[ae]n|grown(?:[ -]?ups?)?)\b/gi
 

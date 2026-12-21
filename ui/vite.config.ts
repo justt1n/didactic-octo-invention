@@ -10,6 +10,8 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': path.resolve(import.meta.dirname, './src') } },
   server: {
+    // config/ (minor word list) sits next to ui/
+    fs: { allow: ['..'] },
     proxy: {
       '/xianxia/app.json': comfy,
       ...Object.fromEntries(['/prompt', '/queue', '/interrupt', '/api', '/internal', '/view'].map((p) => [p, comfy])),

@@ -62,7 +62,8 @@ pnpm build        # build lại ui/dist; commit ui/dist cùng thay đổi
 ## An toàn nội dung
 
 Đọc [MIEN_TRU_TRACH_NHIEM.md](MIEN_TRU_TRACH_NHIEM.md) trước khi dùng. Tóm tắt: chỉ nhân vật người trưởng thành, hư cấu; mọi graph
-app gửi đi đều qua bước lọc từ liên quan tới trẻ vị thành niên (`ui/src/lib/reveal.ts`, `guardGraph`). Đây là bộ lọc theo danh
+app gửi đi đều qua bước lọc từ liên quan tới trẻ vị thành niên (danh sách ở `config/minor_words.json`, logic ở
+`ui/src/lib/reveal.ts` → `guardGraph`; sửa danh sách xong phải `pnpm build`). Đây là bộ lọc theo danh
 sách từ, không phải bộ phân loại ảnh, và không áp dụng cho graph tự chạy trong tab ComfyUI.
 
 ## Giấy phép
