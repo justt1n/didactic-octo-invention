@@ -8,12 +8,13 @@ const PIN: Record<string, Record<string, string>> = { character: { style: 'cinem
 // (a random pose fought it: lying + sword dance)
 const SKIP: Record<string, string[]> = { outfit: ['reveal'], scene: ['pose'] }
 /**
- * options never picked: close-up crops the action away, from-behind hides the gaze, eye expressions fight the gaze;
+ * options never picked: close-ups (and the beauty / body-study crops) cut the action away, from-behind and the
+ * silhouette hide the gaze, eye expressions fight the gaze;
  * skin only fair-rosy or natural asian (the user dislikes tan, ghost-white and shiny "glowing" skin); the ghost race
  * is "ghostly pale skin", the same ghost-white
  */
 const NEVER: Record<string, string[]> = {
-  'scene.shot': ['closeup', 'behind'],
+  'scene.shot': ['closeup', 'behind', 'beauty', 'study', 'back34', 'silhouette'],
   'character.expression': ['closed', 'wink'],
   'character.skin': ['tan', 'olive', 'porcelain', 'glowing'],
   'character.race': ['ghost'],
@@ -91,11 +92,11 @@ const CLASH: [string, string][] = [
   ['scene.action.comb', 'character.hairstyle.bun,twin,braid,ponytail,twintails'],
   ['scene.mood.sad', 'character.vibe.playful'],
   // framing: the action or pose falls out of the frame, or is too small to read
-  ['scene.shot.closeup,upper', 'scene.action.bathe_feet,flysword'],
+  ['scene.shot.closeup,upper,portrait85,three_quarter', 'scene.action.bathe_feet,flysword'],
   ['scene.shot.closeup', 'scene.action.stroll'],
   ['scene.shot.cowboy', 'scene.action.bathe_feet'],
-  ['scene.shot.closeup,upper', 'scene.pose.crossed,hug_knees,kneeling'],
-  ['scene.shot.wide', 'scene.action.embroider,letter'],
+  ['scene.shot.closeup,upper,portrait85,three_quarter', 'scene.pose.crossed,hug_knees,kneeling'],
+  ['scene.shot.wide,overhead', 'scene.action.embroider,letter'],
   ['character.hairlen.short', 'character.hairstyle.braid,ponytail,twintails,sidelock'],
 ]
 /** option key → the option keys it clashes with, both ways */

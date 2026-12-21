@@ -3883,6 +3883,46 @@
               "id": "pov",
               "label": "Góc nhìn thứ nhất",
               "tags": "pov"
+            },
+            {
+              "id": "beauty",
+              "label": "Beauty cận mặt",
+              "tags": "beauty shot, close-up portrait, head and shoulders, shallow depth of field"
+            },
+            {
+              "id": "portrait85",
+              "label": "Chân dung xoá phông",
+              "tags": "upper body portrait, 85mm lens, shallow depth of field, bokeh"
+            },
+            {
+              "id": "three_quarter",
+              "label": "Ba phần tư",
+              "tags": "three-quarter view, upper body, body turned slightly away"
+            },
+            {
+              "id": "editorial",
+              "label": "Thời trang toàn thân",
+              "tags": "fashion editorial shot, full body, single pose, eye level, centered composition"
+            },
+            {
+              "id": "back34",
+              "label": "Lưng ba phần tư",
+              "tags": "from behind, three-quarter back view, looking over shoulder, back focus"
+            },
+            {
+              "id": "silhouette",
+              "label": "Bóng ngược sáng",
+              "tags": "silhouette, backlit, contre-jour, body outline"
+            },
+            {
+              "id": "overhead",
+              "label": "Thẳng từ trên",
+              "tags": "overhead shot, top-down view, from directly above"
+            },
+            {
+              "id": "study",
+              "label": "Cận đường nét",
+              "tags": "fine art body study, tight crop, shallow depth of field"
             }
           ]
         },
