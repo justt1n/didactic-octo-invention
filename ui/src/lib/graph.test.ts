@@ -11,7 +11,6 @@ import {
   compose,
   defaults,
   mergeStoredForm,
-  naturalDefaults,
   editableFields,
   inRunOrder,
   withDefaults,
@@ -21,7 +20,7 @@ import {
   type AppConfig,
   type Graph,
 } from './graph'
-import { minorBlock, revealOf } from './reveal'
+import { revealOf } from './reveal'
 import { promptsOf } from './prompt'
 
 const cfg: AppConfig = JSON.parse(readFileSync(new URL('../../../app.json', import.meta.url), 'utf8'))
@@ -382,58 +381,4 @@ test('quality tags follow the model branch: auto by file name, Illustrious text 
   expect(pos({ model: 'juggernautXL_v9.safetensors', quality: 'illustrious' })[0]).toContain('absurdres')
   // candid face fix keeps the branch tags
   expect(pos({ model: 'x_pony.safetensors', 'toggle.candid': true })[1]).toMatch(/^score_9, score_8_up/)
-})
-
-test('Mô tả tự nhiên fills the Z-Image graph, appends the adult sentence and strips minor words', () => {
-  const v = { ...naturalDefaults(cfg), prompt: 'A woman on a misty cliff', seed: 5, size: 'square', steps: 10 }
-  const g = buildPrompt(cfg, v)
-  expect(g['203'].inputs.text).toBe('A woman on a misty cliff. Every person in the image is an adult.')
-  expect(g['208'].inputs).toMatchObject({ seed: 5, steps: 10, cfg: 1, sampler_name: 'euler' })
-  // hires and face fix on by default: save <- face fix <- hires decode, all on the same seed
-  expect(g['210'].inputs.images).toEqual(['214', 0])
-  expect(g['214'].inputs).toMatchObject({ image: ['213', 0], seed: 5 })
-  expect(g['212'].inputs.seed).toBe(5)
-  const plain = buildPrompt(cfg, { ...v, 'toggle.hires': false, 'toggle.face': false, sampler: 'res_multistep' })
-  expect(plain['210'].inputs.images).toEqual(['209', 0])
-  expect(plain['208'].inputs.sampler_name).toBe('res_multistep')
-  expect(buildPrompt(cfg, { ...v, 'toggle.hires': false })['214'].inputs.image).toEqual(['209', 0])
-  expect(g['205'].inputs).toMatchObject({ width: 1024, height: 1024 })
-  expect(g['201'].inputs.unet_name).toBe('z_image_turbo_bf16.safetensors')
-  expect(String(buildPrompt(cfg, { ...v, prompt: 'A loli on a cliff.' })['203'].inputs.text)).not.toMatch(/loli/i)
-  // an SDXL form is untouched by the natural section
-  expect(buildPrompt(cfg, defaults(cfg))['201']).toBeUndefined()
-})
-
-test('Mô tả tự nhiên LoRAs sit between the Z-Image loaders and every reader', () => {
-  const loras = JSON.stringify([
-    { name: 'a.safetensors', strength: 0.3 },
-    { name: 'b.safetensors', strength: 0.6 },
-  ])
-  const g = buildPrompt(cfg, { ...naturalDefaults(cfg), prompt: 'A woman', loras })
-  expect(g['930'].inputs).toMatchObject({ model: ['201', 0], clip: ['202', 0], lora_name: 'a.safetensors', strength_model: 0.3, strength_clip: 0.3 })
-  expect(g['931'].inputs).toMatchObject({ model: ['930', 0], clip: ['930', 1], strength_model: 0.6 })
-  expect(g['207'].inputs.model).toEqual(['931', 0])
-  expect(g['203'].inputs.clip).toEqual(['931', 1])
-  expect(g['214'].inputs).toMatchObject({ clip: ['931', 1] })
-  expect(buildPrompt(cfg, { ...naturalDefaults(cfg), prompt: 'A woman' })['930']).toBeUndefined()
-})
-
-test('Mô tả tự nhiên on Anima: own files, real negative with the locked and minor blocks, its LoRAs on the UNET', () => {
-  const v = { ...naturalDefaults(cfg, 'anima'), prompt: '1girl, a woman in a white hanfu on a cliff', seed: 7, cfg: 5 }
-  const g = buildPrompt(cfg, v)
-  expect(g['202'].inputs).toMatchObject({ clip_name: 'qwen_3_06b_base.safetensors', type: 'stable_diffusion' })
-  expect(g['206'].inputs.vae_name).toBe('qwen_image_vae.safetensors')
-  expect(g['208'].inputs).toMatchObject({ model: ['201', 0], seed: 7, steps: 30, cfg: 5, sampler_name: 'er_sde', negative: ['204', 0] })
-  expect(g['203'].inputs.text).toBe('1girl, a woman in a white hanfu on a cliff. Every person in the image is an adult.')
-  const neg = String(g['204'].inputs.text)
-  expect(neg).toMatch(/^worst quality, low quality, score_1/)
-  expect(neg).toContain(cfg.negative_locked.text)
-  expect(neg).toContain(minorBlock())
-  // hires off by default on Anima (30 steps already); face fix on
-  expect(g['211']).toBeUndefined()
-  expect(g['214'].inputs).toMatchObject({ image: ['209', 0], negative: ['204', 0] })
-  const l = buildPrompt(cfg, { ...v, loras: JSON.stringify([{ name: 'a.safetensors', strength: 0.5 }]) })
-  expect(l['208'].inputs.model).toEqual(['930', 0])
-  // a Z-Image form keeps its own graph: no negative text, no Anima files
-  expect(buildPrompt(cfg, { ...naturalDefaults(cfg), prompt: 'A woman' })['204'].class_type).toBe('ConditioningZeroOut')
 })

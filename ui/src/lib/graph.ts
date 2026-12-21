@@ -79,31 +79,9 @@ export type AppConfig = {
   workflow: Graph
   /** shipped per-model settings: a model never tuned here gets `values` when its file name contains a `match` word */
   model_presets?: { match: string[]; values: Values }[]
-  /** Mô tả tự nhiên screen, Z-Image engine: its own graph and fields; `locked` is always appended to the prompt */
-  natural?: Natural
-  /** Mô tả tự nhiên screen, Anima engine (same shape, real negative) */
-  anima?: Natural
 }
 
-/**
- * One engine of the Mô tả tự nhiên screen. `locked` is appended to the positive; when `negative` is set, app.json's
- * `negative_locked` text is appended to that input (guardGraph adds the minor block to every negative anyway).
- */
-export type Natural = {
-  label: string
-  workflow: Graph
-  fields: Field[]
-  toggles?: Toggle[]
-  locked: { target: string; text: string }
-  negative?: string
-}
-
-/** engines of the Mô tả tự nhiên screen, by the app.json key holding each one; a job carries it in `values.engine` */
-export const ENGINES = ['natural', 'anima'] as const
-export type Engine = (typeof ENGINES)[number]
-export const engineOf = (values: Values): Engine => (values.engine === 'anima' ? 'anima' : 'natural')
-
-/** `step` of a Mô tả tự nhiên job: buildPrompt fills `natural.workflow` instead of the SDXL one */
+/** `step` of an old Mô tả tự nhiên (Z-Image / Anima, removed) image: not an SDXL prompt, the image tools treat it as outside */
 export const NATURAL = 'natural'
 
 export type StepId = 'character' | 'wardrobe' | 'scene'
@@ -309,61 +287,7 @@ function applyToggles(g: Graph, toggles: Toggle[], values: Values) {
   }
 }
 
-/** Form of the Mô tả tự nhiên screen with every field and toggle at its default. */
-export const naturalDefaults = (cfg: AppConfig, engine: Engine = 'natural'): Values => ({
-  ...Object.fromEntries((cfg[engine]?.fields ?? []).map((f) => [f.id, f.default])),
-  ...Object.fromEntries((cfg[engine]?.toggles ?? []).map((t) => [`toggle.${t.id}`, t.default])),
-  step: NATURAL,
-  engine,
-})
-
-/**
- * LoRAs between the Z-Image loaders and everything that reads them (sampler, prompt, face fix), model and text
- * encoder at the same strength. Node ids from 930, clear of the graph's own 201–215.
- */
-function chainLoras(g: Graph, loras: Lora[]) {
-  const unet = Object.keys(g).find((k) => g[k].class_type === 'UNETLoader')
-  const clip = Object.keys(g).find((k) => g[k].class_type === 'CLIPLoader')
-  if (!unet || !clip || !loras.length) return
-  let out: [Link, Link] = [
-    [unet, 0],
-    [clip, 0],
-  ]
-  const added = new Set<string>()
-  loras.forEach((l, i) => {
-    const id = String(930 + i)
-    g[id] = { class_type: 'LoraLoader', inputs: { model: out[0], clip: out[1], lora_name: l.name, strength_model: l.strength, strength_clip: l.strength } }
-    out = [
-      [id, 0],
-      [id, 1],
-    ]
-    added.add(id)
-  })
-  for (const [id, n] of Object.entries(g)) {
-    if (added.has(id)) continue
-    for (const [k, v] of Object.entries(n.inputs))
-      if (Array.isArray(v) && (v[0] === unet || v[0] === clip) && v[1] === 0) n.inputs[k] = v[0] === unet ? out[0] : out[1]
-  }
-}
-
-/** A Mô tả tự nhiên graph: fields, toggles, LoRAs, then the locked adult sentence, then guardGraph like every job. */
-function buildNatural(n: Natural, lockedNegative: string, values: Values): Graph {
-  const g: Graph = structuredClone(n.workflow)
-  fillFields(g, n.fields, values)
-  applyToggles(g, n.toggles ?? [], values)
-  chainLoras(g, lorasOf(values))
-  const [node, input] = n.locked.target.split('.')
-  const text = String(g[node]?.inputs[input] ?? '').trim()
-  if (g[node]) g[node].inputs[input] = [text, n.locked.text].filter(Boolean).join(text && !/[.!?]$/.test(text) ? '. ' : ' ')
-  const [nn, ni] = (n.negative ?? '').split('.')
-  if (g[nn]) g[nn].inputs[ni] = [String(g[nn].inputs[ni] ?? '').trim(), lockedNegative].filter(Boolean).join(', ')
-  guardGraph(g)
-  return g
-}
-
 export function buildPrompt(cfg: AppConfig, values: Values): Graph {
-  const natural = values.step === NATURAL && cfg[engineOf(values)]
-  if (natural) return buildNatural(natural, cfg.negative_locked?.text ?? '', values)
   const g: Graph = structuredClone(cfg.workflow)
   // finishing a draft feeds it into the hires pass: with hires off that pass is gone and its links dangle
   if (values.draft_image) values = { ...values, 'toggle.hires': true }

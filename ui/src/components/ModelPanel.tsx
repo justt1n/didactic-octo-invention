@@ -15,8 +15,8 @@ const ARCH: Record<string, string> = {
   sd15: 'SD 1.5: không hợp model SDXL',
   flux: 'Flux: cần graph khác',
   sd3: 'SD3: cần graph khác',
-  zimage: 'Z-Image (màn Mô tả tự nhiên)',
-  anima: 'Anima (màn Mô tả tự nhiên)',
+  zimage: 'Z-Image: cần graph khác',
+  anima: 'Anima: cần graph khác',
 }
 /** a file the field's graph can load: its family (default SDXL), or a file whose family is not known */
 const ok = (m: ModelInfo, family = 'sdxl') => family === 'any' || m.arch === family || m.arch === 'unknown'
