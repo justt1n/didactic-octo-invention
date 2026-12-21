@@ -211,6 +211,7 @@ export const otherJobs = async (): Promise<OtherJob[]> => []
 export const probe = async (): Promise<string | null> => null
 export const pushInput = async () => {}
 export const listModels = async (): Promise<ModelInfo[]> => [{ name: 'SemiRealMM_v5.safetensors', arch: 'sdxl' }]
+export const revealOutput = async () => {}
 export async function deleteOutputs(files: string[]) {
   outputs = outputs.filter((o) => !files.includes(o))
   return files

@@ -1,4 +1,4 @@
-import { Brush, Check, ChevronLeft, ChevronRight, Download, Info, Maximize, RotateCcw, Search, Shuffle, Star, Trash2, Wand2, X } from 'lucide-react'
+import { Brush, Check, ChevronLeft, ChevronRight, Download, FolderOpen, Info, Maximize, RotateCcw, Search, Shuffle, Star, Trash2, Wand2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { toast } from 'sonner'
 import { MetaPanel } from '@/components/MetaPanel'
@@ -8,8 +8,11 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { readPngParams, viewUrl } from '@/lib/comfy'
+import { readPngParams, revealOutput, viewUrl } from '@/lib/comfy'
 import { aspectOf, type AppConfig, type Values } from '@/lib/graph'
+
+/** the file manager's name on this OS (ComfyUI runs on this machine) */
+const REVEAL = /Mac/.test(navigator.platform) ? 'Mở trong Finder' : /Win/.test(navigator.platform) ? 'Mở trong Explorer' : 'Mở thư mục'
 
 type Props = {
   cfg: AppConfig
@@ -506,6 +509,15 @@ function Viewer({ cfg, meta, favorites, onFavorite, onDelete, open, setOpen, onR
               <Download /> Tải về
             </a>
           </Button>
+          {open && (
+            <Button
+              variant="outline"
+              onClick={() => revealOutput(open).catch((e: Error) => toast.error(e.message))}
+              title="Mở thư mục chứa ảnh, ảnh được chọn sẵn"
+            >
+              <FolderOpen /> {REVEAL}
+            </Button>
+          )}
           <span className="flex-1" />
           <Button
             variant={info ? 'secondary' : 'ghost'}

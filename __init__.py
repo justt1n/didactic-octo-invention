@@ -8,6 +8,8 @@ import json
 import logging
 import os
 import struct
+import subprocess
+import sys
 import time
 
 import folder_paths
@@ -37,11 +39,42 @@ async def minor_words(request):
     return web.FileResponse(os.path.join(HERE, "config", "minor_words.json"), headers={"Cache-Control": "no-cache"})
 
 
+def _is_app_png(name):
+    """A bare filename of this app's own output PNGs: no paths, no other prefixes."""
+    with open(os.path.join(HERE, "app.json"), encoding="utf-8") as f:
+        prefix = json.load(f)["output_prefix"]
+    return isinstance(name, str) and os.path.basename(name) == name and name.startswith(prefix) and name.endswith(".png")
+
+
+@routes.post("/xianxia/reveal")
+async def reveal(request):
+    """Show an app output in the OS file manager of the machine running ComfyUI, selected where the OS can."""
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    name = body.get("file") if isinstance(body, dict) else None
+    if not _is_app_png(name):
+        return web.json_response({"error": f"not an app image: {name!r}"}, status=400)
+    path = os.path.join(folder_paths.get_output_directory(), name)
+    if not os.path.isfile(path):
+        return web.json_response({"error": "file not found"}, status=404)
+    if sys.platform == "darwin":
+        cmd = ["open", "-R", path]
+    elif sys.platform == "win32":
+        cmd = ["explorer", f"/select,{path}"]
+    else:  # xdg-open has no "select": open the folder
+        cmd = ["xdg-open", os.path.dirname(path)]
+    try:
+        subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError as e:
+        return web.json_response({"error": str(e)}, status=500)
+    return web.json_response({"ok": True})
+
+
 @routes.post("/xianxia/delete")
 async def delete(request):
     """Delete app outputs by bare filename. Only this app's own PNGs: no paths, no other prefixes."""
-    with open(os.path.join(HERE, "app.json"), encoding="utf-8") as f:
-        prefix = json.load(f)["output_prefix"]
     out = folder_paths.get_output_directory()
     try:
         body = await request.json()
@@ -52,7 +85,7 @@ async def delete(request):
         return web.json_response({"error": "body must be {\"files\": [names]}"}, status=400)
     # validate every name before deleting any, so a bad entry never leaves a half-done delete
     for name in files:
-        if not isinstance(name, str) or os.path.basename(name) != name or not (name.startswith(prefix) and name.endswith(".png")):
+        if not _is_app_png(name):
             return web.json_response({"error": f"not an app image: {name!r}"}, status=400)
     deleted = []
     for name in files:

@@ -231,6 +231,12 @@ export async function listModels(folder = 'checkpoints'): Promise<ModelInfo[]> {
   return names.map((name) => ({ name, arch: 'unknown' }))
 }
 
+/** Show an app image in Finder / Explorer / the file manager of the machine running ComfyUI. */
+export async function revealOutput(file: string): Promise<void> {
+  const res = await fetch('/xianxia/reveal', { method: 'POST', body: JSON.stringify({ file }) })
+  if (!res.ok) throw new ComfyError(`Không mở được thư mục ảnh (HTTP ${res.status})`)
+}
+
 export async function deleteOutputs(files: string[]): Promise<string[]> {
   const res = await fetch('/xianxia/delete', { method: 'POST', body: JSON.stringify({ files }) })
   if (!res.ok) throw new ComfyError(`Không xoá được ảnh (HTTP ${res.status})`)
