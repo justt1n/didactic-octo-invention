@@ -29,8 +29,8 @@ const ranges = (ids: string[]) => {
 
 // Graphs that add nodes in code (lib/transform.ts), with every optional part on
 const TRANSFORMS: { name: string; values: Values }[] = [
-  { name: 'Biến thể · toVariation', values: { var_image: 'x.png', var_w: 832, var_h: 1216, var_strength: 0.6, outside: true } },
-  { name: 'Phóng to · toUpscale', values: { up_image: 'x.png', up_model: 'm.pth', up_w: 2048, up_h: 3072, up_redraw: 0.3, up_ctx: true } },
+  { name: 'Variation · toVariation', values: { var_image: 'x.png', var_w: 832, var_h: 1216, var_strength: 0.6, outside: true } },
+  { name: 'Upscale · toUpscale', values: { up_image: 'x.png', up_model: 'm.pth', up_w: 2048, up_h: 3072, up_redraw: 0.3, up_ctx: true } },
 ]
 // model / clip / vae come from the loaders (1, 40) into almost every node: drawn, they hide the data flow
 const PLUMBING = new Set(['model', 'clip', 'vae'])
@@ -52,21 +52,21 @@ function workflow() {
       }
   }
   // nodes a toggle removes when off exist only with that toggle on
-  for (const t of cfg.toggles) for (const id of t.off?.remove ?? []) group[id] ??= `${t.label} · toggle ${t.id}`
+  for (const t of cfg.toggles) for (const id of t.off?.remove ?? []) group[id] ??= `toggle ${t.id} · ${t.label}`
   for (const [id, n] of Object.entries(tpl)) {
-    group[id] ??= PROMPT_CLASSES.test(n.class_type) ? 'Prompt' : 'Model & sinh ảnh'
+    group[id] ??= PROMPT_CLASSES.test(n.class_type) ? 'Prompt' : 'Model & sampling'
     for (const [k, v] of Object.entries(n.inputs)) if (isLink(v) && !PLUMBING.has(k)) link(v[0], id)
   }
   // toggles that rewire links: dotted, labelled with the toggle state that adds them
   for (const t of cfg.toggles)
     for (const [state, map] of [
-      ['tắt', t.off?.rewire],
-      ['bật', t.on?.set],
+      ['off', t.off?.rewire],
+      ['on', t.on?.set],
     ] as const)
       for (const [target, v] of Object.entries(map ?? {})) if (isLink(v)) link(v[0], target.split('.')[0], `${t.id} ${state}`)
 
   const stages = cfg.stages as Record<string, string>
-  // what a node holds: the form fields writing into it
+  // what a node holds: the form fields writing into it (labels are the app's Vietnamese UI text)
   const fieldsOf: Record<string, string[]> = {}
   for (const f of cfg.fields) for (const t of f.targets ?? []) (fieldsOf[t.split('.')[0]] ??= []).push(f.label)
   const label = (id: string) => {
@@ -86,26 +86,26 @@ function workflow() {
     lines.push('  end')
   })
   lines.push(...[...edges].map((e) => `  ${e}`), '```')
-  const table = ['| Nhóm | Node id |', '|---|---|', ...groups.map((g) => `| ${g} | ${ranges(Object.keys(group).filter((k) => group[k] === g))} |`)]
+  const table = ['| Group | Node ids |', '|---|---|', ...groups.map((g) => `| ${g} | ${ranges(Object.keys(group).filter((k) => group[k] === g))} |`)]
   return { graph: lines.join('\n'), ids: table.join('\n'), all: Object.keys(nodes) }
 }
 
 function toggles() {
   const fx = (s: { set?: object; remove?: string[]; rewire?: object; bypass?: object } | undefined) =>
     [
-      s?.remove?.length && `bỏ node ${ranges(s.remove)}`,
-      s?.rewire && `nối lại ${Object.keys(s.rewire).join(', ')}`,
-      s?.bypass && `bỏ qua ${Object.keys(s.bypass).join(', ')}`,
+      s?.remove?.length && `removes ${ranges(s.remove)}`,
+      s?.rewire && `rewires ${Object.keys(s.rewire).join(', ')}`,
+      s?.bypass && `bypasses ${Object.keys(s.bypass).join(', ')}`,
       s?.set &&
-        `đặt ${[...new Set(Object.keys(s.set).map((k) => k.split('.')[0]))].join(', ')} (${[...new Set(Object.keys(s.set).map((k) => k.slice(k.indexOf('.') + 1)))].join(', ')})`,
+        `sets ${[...new Set(Object.keys(s.set).map((k) => k.split('.')[0]))].join(', ')} (${[...new Set(Object.keys(s.set).map((k) => k.slice(k.indexOf('.') + 1)))].join(', ')})`,
     ]
       .filter(Boolean)
       .join('; ') || '—'
   return [
-    '| Toggle | Tên | Mặc định | Cần giá trị | Khi bật | Khi tắt |',
+    '| Toggle | Label (UI) | Default | Requires | When on | When off |',
     '|---|---|---|---|---|---|',
     ...cfg.toggles.map(
-      (t) => `| \`${t.id}\` | ${t.label} | ${t.default ? 'bật' : 'tắt'} | ${t.requires ? `\`${t.requires}\`` : '—'} | ${fx(t.on)} | ${fx(t.off)} |`,
+      (t) => `| \`${t.id}\` | ${t.label} | ${t.default ? 'on' : 'off'} | ${t.requires ? `\`${t.requires}\`` : '—'} | ${fx(t.on)} | ${fx(t.off)} |`,
     ),
   ].join('\n')
 }
@@ -132,32 +132,32 @@ function overview(nodeCount: number) {
   return [
     '```mermaid',
     'flowchart LR',
-    `  subgraph browser[${q('Trình duyệt · /xianxia/ (ui/dist, React)')}]`,
-    `    tabs[${L('Tab', views.join(' · '))}]`,
-    `    build[${L('buildPrompt · lib/graph.ts', 'form → graph API', 'guardGraph lọc từ cấm')}]`,
+    `  subgraph browser[${q('Browser · /xianxia/ (ui/dist, React)')}]`,
+    `    tabs[${L('Tabs', views.join(' · '))}]`,
+    `    build[${L('buildPrompt · lib/graph.ts', 'form → API graph', 'guardGraph filters blocked words')}]`,
     '  end',
     `  subgraph server[${q('ComfyUI :8188')}]`,
     `    routes[${L('__init__.py', ...routes)}]`,
-    `    api[${L('API gốc ComfyUI', '/prompt · /ws · /queue · /view', '/upload/image · /api/userdata')}]`,
-    `    run[${L('Thực thi graph', 'node core + Impact-Pack')}]`,
+    `    api[${L('ComfyUI core API', '/prompt · /ws · /queue · /view', '/upload/image · /api/userdata')}]`,
+    `    run[${L('Runs the graph', 'core nodes + Impact-Pack')}]`,
     '  end',
-    `  appjson[(${L('app.json', `${cfg.fields.length} field · ${cfg.toggles.length} toggle · ${cfg.modes.length} chế độ`, `${nodeCount} node · ${catalog} mục catalog`)})]`,
-    `  minor[(${L('config/minor_words.json', 'từ cấm (vị thành niên)')})]`,
+    `  appjson[(${L('app.json', `${cfg.fields.length} fields · ${cfg.toggles.length} toggles · ${cfg.modes.length} modes`, `${nodeCount} nodes · ${catalog} catalog items`)})]`,
+    `  minor[(${L('config/minor_words.json', 'blocked words (minors)')})]`,
     `  user[(${L('user/default/', ...userFiles)})]`,
     `  models[(${L('models/', ...models)})]`,
     `  out[(${L('output/', `${cfg.output_prefix}*.png`)})]`,
-    ...(remote.length ? [`  remote[${L('GPU khác (tuỳ chọn)', remote.map((d) => `${d}/`).join(' · '))}]`] : []),
+    ...(remote.length ? [`  remote[${L('Other GPU (optional)', remote.map((d) => `${d}/`).join(' · '))}]`] : []),
     '  appjson --> routes',
     '  minor --> routes',
-    '  routes -- "cấu hình, models, progress, delete" --> tabs',
+    '  routes -- "config, models, progress, delete" --> tabs',
     '  tabs --> build',
-    '  build -- "graph API" --> api',
-    '  api -- "ảnh, tiến độ (ws)" --> tabs',
+    '  build -- "API graph" --> api',
+    '  api -- "images, progress (ws)" --> tabs',
     '  user <-- "/api/userdata" --> api',
     '  api --> run',
     '  models --> run',
     '  run --> out',
-    ...(remote.length ? ['  build -. "cùng graph, máy khác" .-> remote'] : []),
+    ...(remote.length ? ['  build -. "same graph, other machine" .-> remote'] : []),
     '```',
   ].join('\n')
 }
@@ -169,9 +169,9 @@ test('ARCHITECTURE.md generated parts match the code (pnpm arch rewrites them)',
   let next = md
   for (const [name, body] of Object.entries(blocks)) {
     const re = new RegExp(`(<!-- gen:${name} -->\\n)[\\s\\S]*?(<!-- /gen:${name} -->)`)
-    expect(re.test(next), `ARCHITECTURE.md thiếu marker gen:${name}`).toBe(true)
+    expect(re.test(next), `ARCHITECTURE.md lacks the gen:${name} marker`).toBe(true)
     next = next.replace(re, (_, a: string, b: string) => `${a}${body}\n${b}`)
   }
   if (process.env.UPDATE_DOCS) writeFileSync(new URL('ARCHITECTURE.md', ROOT), next)
-  else expect(next, 'ARCHITECTURE.md cũ so với code: chạy `pnpm arch` trong ui/').toBe(md)
+  else expect(next, 'ARCHITECTURE.md is stale: run `pnpm arch` in ui/').toBe(md)
 })

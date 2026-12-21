@@ -1,93 +1,96 @@
-# Kiến trúc Tiên Hiệp Studio
+# Tiên Hiệp Studio architecture
 
-Các khối giữa `<!-- gen:… -->` được sinh từ code (`app.json`, `ui/src/lib/transform.ts`, route trong `__init__.py`, tab trong
-`App.tsx`, file userdata trong `comfy.ts`). Không sửa tay: chạy `pnpm arch` trong `ui/` (`pnpm build` cũng tự chạy). Test
-`ui/src/lib/architecture.test.ts` fail khi tài liệu cũ so với code.
+The blocks between `<!-- gen:… -->` markers are generated from the code (`app.json`, `ui/src/lib/transform.ts`, routes in
+`__init__.py`, tabs in `App.tsx`, userdata files in `comfy.ts`). Do not edit them by hand: run `pnpm arch` in `ui/`
+(`pnpm build` runs it too). The test `ui/src/lib/architecture.test.ts` fails while this file is stale. Labels that come from
+`app.json` (fields, toggles, progress stages) are the app's Vietnamese UI text.
 
-## Tổng quan
+## Overview
 
 <!-- gen:overview -->
 ```mermaid
 flowchart LR
-  subgraph browser["Trình duyệt · /xianxia/ (ui/dist, React)"]
-    tabs["Tab<br/>studio · random · characters · edit · upscale · vary · library · settings · comfy"]
-    build["buildPrompt · lib/graph.ts<br/>form → graph API<br/>guardGraph lọc từ cấm"]
+  subgraph browser["Browser · /xianxia/ (ui/dist, React)"]
+    tabs["Tabs<br/>studio · random · characters · edit · upscale · vary · library · settings · comfy"]
+    build["buildPrompt · lib/graph.ts<br/>form → API graph<br/>guardGraph filters blocked words"]
   end
   subgraph server["ComfyUI :8188"]
     routes["__init__.py<br/>GET /xianxia<br/>GET /xianxia/<br/>GET /xianxia/app.json<br/>GET /xianxia/minor_words.json<br/>POST /xianxia/delete<br/>GET /xianxia/progress<br/>GET /xianxia/models"]
-    api["API gốc ComfyUI<br/>/prompt · /ws · /queue · /view<br/>/upload/image · /api/userdata"]
-    run["Thực thi graph<br/>node core + Impact-Pack"]
+    api["ComfyUI core API<br/>/prompt · /ws · /queue · /view<br/>/upload/image · /api/userdata"]
+    run["Runs the graph<br/>core nodes + Impact-Pack"]
   end
-  appjson[("app.json<br/>33 field · 8 toggle · 3 chế độ<br/>60 node · 24 mục catalog")]
-  minor[("config/minor_words.json<br/>từ cấm (vị thành niên)")]
+  appjson[("app.json<br/>33 fields · 8 toggles · 3 modes<br/>60 nodes · 24 catalog items")]
+  minor[("config/minor_words.json<br/>blocked words (minors)")]
   user[("user/default/<br/>xianxia_characters.json<br/>xianxia_defaults.json<br/>xianxia_favorites.json<br/>xianxia_history.json<br/>xianxia_presets.json<br/>xianxia_reveal.json<br/>xianxia_scenes.json<br/>xianxia_settings.json<br/>xianxia_tags.json")]
   models[("models/<br/>SemiRealMMv5.safetensors<br/>bbox/face_yolov8m.pt<br/>Hyper-SDXL-8steps-CFG-lora.safetensors")]
   out[("output/<br/>xianxia_app*.png")]
-  remote["GPU khác (tuỳ chọn)<br/>pc/ · colab/"]
+  remote["Other GPU (optional)<br/>pc/ · colab/"]
   appjson --> routes
   minor --> routes
-  routes -- "cấu hình, models, progress, delete" --> tabs
+  routes -- "config, models, progress, delete" --> tabs
   tabs --> build
-  build -- "graph API" --> api
-  api -- "ảnh, tiến độ (ws)" --> tabs
+  build -- "API graph" --> api
+  api -- "images, progress (ws)" --> tabs
   user <-- "/api/userdata" --> api
   api --> run
   models --> run
   run --> out
-  build -. "cùng graph, máy khác" .-> remote
+  build -. "same graph, other machine" .-> remote
 ```
 <!-- /gen:overview -->
 
-App không có node Python riêng. `__init__.py` chỉ phục vụ trang web và vài API nhỏ trên chính server ComfyUI (cùng origin,
-không cần CORS). Mọi logic dựng graph nằm trong trình duyệt; ComfyUI chỉ nhận graph dạng API và chạy nó.
+The app has no Python nodes of its own. `__init__.py` only serves the web page and a few small endpoints from the ComfyUI
+server itself (same origin, no CORS). All graph building happens in the browser; ComfyUI only receives the API graph and
+runs it.
 
-## Thành phần
+## Components
 
-| Ở đâu | Vai trò |
+| Where | Role |
 |---|---|
-| `__init__.py` | Route `/xianxia/*`: trang web, `app.json`, `minor_words.json` (đọc lại mỗi request), danh sách model kèm họ model (đọc header safetensors), tiến độ job, xoá ảnh của app. Lúc khởi động xoá ảnh tải lên tạm cũ hơn 7 ngày. |
-| `app.json` | Cấu hình mặc định: graph mẫu (`workflow`), field của form, toggle, chế độ, `stages` (tên bước trên thanh tiến độ), builder + catalog nhân vật / trang phục / bối cảnh, thang độ gợi cảm (`reveal`), negative khoá. |
-| `config/minor_words.json` | Danh sách từ chặn (vị thành niên). App không chạy nếu file thiếu hoặc hỏng. |
-| `ui/src/lib/graph.ts` | `buildPrompt`: giá trị form → graph API. Builder, mặc định, gộp cấu hình đã sửa. |
-| `ui/src/lib/transform.ts` | Graph bắt đầu từ ảnh có sẵn (biến thể, phóng to): thêm node bằng code. |
-| `ui/src/lib/reveal.ts` | Thang độ gợi cảm (bậc, trọng số) và bộ lọc từ cấm `guardGraph`. |
-| `ui/src/lib/prompt.ts` | Đọc lại prompt thật của một graph (giá trị node, gộp tag trùng). |
-| `ui/src/lib/comfy.ts` | Gọi API ComfyUI: queue, websocket, upload, userdata. |
-| `ui/src/components/` | Các tab và trang Cài đặt. |
-| `pc/`, `colab/` | Tuỳ chọn chạy GPU ở máy khác; app gửi cùng một graph sang đó. |
-| `scripts/studio.zsh` | Lệnh `studio status / free / stop / restart`. |
+| `__init__.py` | `/xianxia/*` routes: the web page, `app.json` and `minor_words.json` (re-read on every request), model list with each file's model family (read from the safetensors header), job progress, deleting the app's images. On startup it deletes temporary uploads older than 7 days. |
+| `app.json` | Shipped defaults: template graph (`workflow`), form fields, toggles, modes, `stages` (step names on the progress bar), builders + catalog of characters / outfits / scenes, reveal scale (`reveal`), locked negative. |
+| `config/minor_words.json` | Blocked words (minors). The app does not run if the file is missing or broken. |
+| `ui/src/lib/graph.ts` | `buildPrompt`: form values → API graph. Builders, defaults, merging edited config. |
+| `ui/src/lib/transform.ts` | Graphs that start from an existing image (variation, upscale): adds nodes in code. |
+| `ui/src/lib/reveal.ts` | Reveal scale (tiers, weights) and the blocked-word filter `guardGraph`. |
+| `ui/src/lib/prompt.ts` | Reads back the real prompts of a graph (node values, duplicate tags removed). |
+| `ui/src/lib/comfy.ts` | ComfyUI API calls: queue, websocket, upload, userdata. |
+| `ui/src/components/` | Tabs and the Settings page. |
+| `pc/`, `colab/` | Optional remote GPU; the app sends the same graph there. |
+| `scripts/studio.zsh` | The `studio status / free / stop / restart` command. |
 
-## Ba lớp cấu hình
+## Three configuration layers
 
-1. **Mặc định:** `app.json` trong repo. Chỉ sửa qua commit; app không bao giờ ghi vào file này.
-2. **Người dùng chỉnh:** `ComfyUI/user/default/xianxia_*.json` qua API userdata của ComfyUI (trang Cài đặt, thư viện, lịch sử).
-   Đè lên mặc định lúc tải trang, nên `git pull` không bao giờ conflict với chỉnh sửa của người dùng.
-3. **Mỗi lần tạo ảnh:** giá trị form.
+1. **Defaults:** `app.json` in the repo. Changed only by commits; the app never writes to it.
+2. **User edits:** `ComfyUI/user/default/xianxia_*.json` through ComfyUI's userdata API (Settings page, library, history).
+   Applied over the defaults at page load, so `git pull` never conflicts with user changes.
+3. **Per image:** the form values.
 
-## Từ form tới graph: `buildPrompt`
+## From form to graph: `buildPrompt`
 
-1. Chép graph mẫu `app.json → workflow`.
-2. Ghi giá trị field vào node đích (`targets`, dạng `node.input`).
-3. Áp toggle: `set` / `remove` khi bật, `rewire` / `bypass` / `remove` khi tắt (bảng dưới).
-4. Prompt gõ tay (`prompt_override`, `face_override`) thay prompt ghép.
-5. Ảnh nguồn: `toUpscale` hoặc `toVariation` thêm node bằng code.
-6. `reveal`: bậc, tag và trọng số độ gợi cảm, negative khoá.
-7. `flattenPrompts`: ghép prompt dương thành chữ thường, bỏ tag trùng.
-8. `applyModels`: checkpoint, VAE, LoRA người dùng chọn.
-9. `guardGraph`: bước cuối, loại từ cấm khỏi mọi prompt dương và thêm khối chặn vào mọi negative, bất kể chữ đến từ đâu.
+1. Copy the template graph `app.json → workflow`.
+2. Write each field's value into its target nodes (`targets`, as `node.input`).
+3. Apply toggles: `set` / `remove` when on, `rewire` / `bypass` / `remove` when off (table below).
+4. Hand-written prompts (`prompt_override`, `face_override`) replace the composed ones.
+5. Source image: `toUpscale` or `toVariation` adds nodes in code.
+6. `reveal`: tier, tags and weight of the reveal scale, locked negative.
+7. `flattenPrompts`: composed positive prompts become plain text, duplicate tags removed.
+8. `applyModels`: the checkpoint, VAE and LoRAs the user picked.
+9. `guardGraph`: last step. Removes blocked words from every positive prompt and adds the block list to every negative,
+   wherever the text came from.
 
-Mọi đường gửi job (tạo ảnh, sửa, biến thể, phóng to, ảnh minh hoạ, tab ComfyUI) đều đi qua hàm này.
+Every way of queueing a job (generate, edit, variation, upscale, preview images, ComfyUI tab) goes through this function.
 
 ## Graph
 
-Mũi tên liền: link trong graph. Mũi tên chấm: link một toggle thêm vào khi bật / tắt. Không vẽ dây `model` / `clip` / `vae`:
-chúng đi từ checkpoint (node 1) và LoRA tăng tốc (40) tới gần như mọi sampler, encoder và decoder. Nhóm theo toggle là các node chỉ tồn
-tại khi toggle đó bật.
+Solid arrows: links in the graph. Dotted arrows: links a toggle adds when on / off. `model` / `clip` / `vae` links are not
+drawn: they run from the checkpoint (node 1) and the turbo LoRA (40) to almost every sampler, encoder and decoder. A group
+named after a toggle holds the nodes that exist only while that toggle is on.
 
 <!-- gen:workflow -->
 ```mermaid
 flowchart LR
-  subgraph g0["Model & sinh ảnh"]
+  subgraph g0["Model & sampling"]
     n1["1 · CheckpointLoaderSimple<br/>field: Model"]
     n6["6 · EmptyLatentImage"]
     n7["7 · KSampler<br/>Tạo ảnh"]
@@ -117,19 +120,19 @@ flowchart LR
     n67["67 · StringFormat<br/>Prompt đầy đủ (hires, sửa mặt)"]
     n120["120 · PrimitiveStringMultiline<br/>Số người (field girls)"]
   end
-  subgraph g2["Hires fix ×1.5 · toggle hires"]
+  subgraph g2["toggle hires · Hires fix ×1.5"]
     n8["8 · LatentUpscaleBy<br/>field: Hires phóng to"]
     n9["9 · KSampler<br/>Hires fix"]
   end
-  subgraph g3["Sửa mặt (FaceDetailer) · toggle face"]
+  subgraph g3["toggle face · Sửa mặt (FaceDetailer)"]
     n11["11 · UltralyticsDetectorProvider"]
     n12["12 · FaceDetailer<br/>Sửa mặt"]
   end
-  subgraph g4["Hoàn thiện từ ảnh nháp · toggle draft"]
+  subgraph g4["toggle draft · Hoàn thiện từ ảnh nháp"]
     n31["31 · LoadImage<br/>field: Ảnh nháp"]
     n32["32 · VAEEncode"]
   end
-  subgraph g5["Sửa vùng tô · toggle edit"]
+  subgraph g5["toggle edit · Sửa vùng tô"]
     n80["80 · LoadImage<br/>field: Ảnh cần sửa"]
     n81["81 · GrowMask"]
     n82["82 · PrimitiveStringMultiline<br/>field: Mô tả vùng sửa"]
@@ -148,13 +151,13 @@ flowchart LR
     n95["95 · ImageBlur"]
     n96["96 · ImageToMask"]
   end
-  subgraph g6["Biến thể · toVariation"]
+  subgraph g6["Variation · toVariation"]
     n100["100 · LoadImage"]
     n101["101 · ImageScale"]
     n102["102 · VAEEncode"]
     n103["103 · StringFormat"]
   end
-  subgraph g7["Phóng to · toUpscale"]
+  subgraph g7["Upscale · toUpscale"]
     n110["110 · LoadImage"]
     n111["111 · UpscaleModelLoader"]
     n112["112 · ImageUpscaleWithModel<br/>Phóng to (ESRGAN)"]
@@ -227,66 +230,67 @@ flowchart LR
   n10 --> n93
   n90 --> n95
   n95 --> n96
-  n7 -. "hires tắt" .-> n10
-  n10 -. "face tắt" .-> n13
-  n32 -. "draft bật" .-> n8
-  n83 -. "edit bật" .-> n4
-  n85 -. "edit bật" .-> n10
-  n86 -. "edit bật" .-> n13
-  n94 -. "edit_ctx tắt" .-> n83
+  n7 -. "hires off" .-> n10
+  n10 -. "face off" .-> n13
+  n32 -. "draft on" .-> n8
+  n83 -. "edit on" .-> n4
+  n85 -. "edit on" .-> n10
+  n86 -. "edit on" .-> n13
+  n94 -. "edit_ctx off" .-> n83
 ```
 <!-- /gen:workflow -->
 
-### Toggle
+### Toggles
 
 <!-- gen:toggles -->
-| Toggle | Tên | Mặc định | Cần giá trị | Khi bật | Khi tắt |
+| Toggle | Label (UI) | Default | Requires | When on | When off |
 |---|---|---|---|---|---|
-| `hires` | Hires fix ×1.5 | bật | — | — | bỏ node 8–9; nối lại 10.samples |
-| `face` | Sửa mặt (FaceDetailer) | bật | — | — | bỏ node 11–12; nối lại 13.images |
-| `turbo` | Tăng tốc (LoRA) | bật | — | đặt 7, 9, 12, 85 (steps, sampler_name, scheduler) | bỏ qua 40 |
-| `draft` | Hoàn thiện từ ảnh nháp | bật | `draft_image` | bỏ node 7, 60–64; đặt 8 (samples) | bỏ node 31–32 |
-| `edit` | Sửa vùng tô | bật | `edit_image` | bỏ node 6–9, 11–12, 31–32, 60–64; đặt 4, 10, 13 (text, samples, images) | bỏ node 80–96 |
-| `edit_ctx` | Sửa ảnh: dùng prompt gốc | bật | — | bỏ node 94 | nối lại 83.values.b |
-| `candid` | Không nhìn ống kính | tắt | — | đặt 30 (f_string) | — |
-| `reveal` | Thêm tag độ hở | bật | — | — | nối lại 67.f_string, 62.f_string |
+| `hires` | Hires fix ×1.5 | on | — | — | removes 8–9; rewires 10.samples |
+| `face` | Sửa mặt (FaceDetailer) | on | — | — | removes 11–12; rewires 13.images |
+| `turbo` | Tăng tốc (LoRA) | on | — | sets 7, 9, 12, 85 (steps, sampler_name, scheduler) | bypasses 40 |
+| `draft` | Hoàn thiện từ ảnh nháp | on | `draft_image` | removes 7, 60–64; sets 8 (samples) | removes 31–32 |
+| `edit` | Sửa vùng tô | on | `edit_image` | removes 6–9, 11–12, 31–32, 60–64; sets 4, 10, 13 (text, samples, images) | removes 80–96 |
+| `edit_ctx` | Sửa ảnh: dùng prompt gốc | on | — | removes 94 | rewires 83.values.b |
+| `candid` | Không nhìn ống kính | off | — | sets 30 (f_string) | — |
+| `reveal` | Thêm tag độ hở | on | — | — | rewires 67.f_string, 62.f_string |
 <!-- /gen:toggles -->
 
-### Node id đang dùng
+### Node ids in use
 
 <!-- gen:ids -->
-| Nhóm | Node id |
+| Group | Node ids |
 |---|---|
-| Model & sinh ảnh | 1, 6–7, 10, 13, 40 |
+| Model & sampling | 1, 6–7, 10, 13, 40 |
 | Prompt | 4–5, 20–23, 25–30, 47, 60–64, 67, 120 |
-| Hires fix ×1.5 · toggle hires | 8–9 |
-| Sửa mặt (FaceDetailer) · toggle face | 11–12 |
-| Hoàn thiện từ ảnh nháp · toggle draft | 31–32 |
-| Sửa vùng tô · toggle edit | 80–96 |
-| Biến thể · toVariation | 100–103 |
-| Phóng to · toUpscale | 110–116 |
+| toggle hires · Hires fix ×1.5 | 8–9 |
+| toggle face · Sửa mặt (FaceDetailer) | 11–12 |
+| toggle draft · Hoàn thiện từ ảnh nháp | 31–32 |
+| toggle edit · Sửa vùng tô | 80–96 |
+| Variation · toVariation | 100–103 |
+| Upscale · toUpscale | 110–116 |
 <!-- /gen:ids -->
 
-Thêm node:
+Adding a node:
 
-- **Node có sẵn trong mọi graph:** thêm vào `app.json → workflow`. Chọn id ở một dải còn trống, cách xa các dải trên (ví dụ bắt
-  đầu ở bội số của 10), để các thay đổi song song không trùng id.
-- **Node chỉ có ở một tính năng:** cho vào `off.remove` của toggle đó, graph sẽ tự gỡ khi tắt.
-- **Node dựng từ ảnh có sẵn:** thêm bằng code trong `transform.ts`.
-- Sampler nào cần hiện trên thanh tiến độ thì thêm id vào `stages`.
-- Sau đó chạy `pnpm vitest run`: `toggles.test.ts` kiểm tra mọi tổ hợp toggle × mọi kiểu job không để lại link tới node đã gỡ.
+- **In every graph:** add it to `app.json → workflow`. Pick an id in a free range, well away from the ranges above (for
+  example starting at a multiple of 10), so parallel changes do not collide.
+- **Only for one feature:** list it in that toggle's `off.remove`; the graph drops it when the toggle is off.
+- **Built from an existing image:** add it in code in `transform.ts`.
+- A sampler that should show on the progress bar needs its id in `stages`.
+- Then run `pnpm vitest run`: `toggles.test.ts` checks that no toggle combination × job kind leaves a link to a removed
+  node.
 
-## An toàn nội dung
+## Content safety
 
-`guardGraph` (`reveal.ts`) chạy trên graph đã dựng xong, nên bao luôn chữ không đi qua form (catalog, `app.json`, transform).
-Danh sách từ ở `config/minor_words.json`; app kiểm tra file lúc tải trang và không chạy nếu file hỏng. Xem thêm
-[MIEN_TRU_TRACH_NHIEM.md](MIEN_TRU_TRACH_NHIEM.md).
+`guardGraph` (`reveal.ts`) runs on the finished graph, so it also covers text that never passes through the form (catalog,
+`app.json`, transforms). The word list lives in `config/minor_words.json`; the app checks the file at page load and refuses
+to run if it is broken. See also [MIEN_TRU_TRACH_NHIEM.md](MIEN_TRU_TRACH_NHIEM.md) (disclaimer, Vietnamese).
 
-## Kiểm tra
+## Checks
 
 ```bash
 cd ui
-pnpm vitest run   # test, gồm cả kiểm tra ARCHITECTURE.md còn khớp code
-pnpm arch         # sinh lại các khối gen trong ARCHITECTURE.md
-pnpm build        # tsc + build ui/dist + docs
+pnpm vitest run   # tests, including the check that ARCHITECTURE.md matches the code
+pnpm arch         # regenerate the gen blocks in ARCHITECTURE.md
+pnpm build        # tsc + build ui/dist + arch
 ```
