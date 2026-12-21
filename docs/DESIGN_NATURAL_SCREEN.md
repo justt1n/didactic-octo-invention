@@ -1,6 +1,6 @@
 # Design: "Mô tả tự nhiên" (natural description) screen
 
-Status: **phase 1 skeleton built** (Turbo, no reveal slider, English prompts); waiting for the model files and the phase 0
+Status: **phase 1 skeleton built** (Turbo and Anima engines, no reveal slider, English prompts); waiting for the model files and the phase 0
 measurements. A second image screen next to Tạo ảnh (create image) that runs Z-Image-Turbo from a
 plain-sentence description instead of SDXL tags.
 
@@ -92,6 +92,18 @@ denoise 0.5, crop factor 4, feather 7), both toggles in `natural.toggles`, on by
 the app's `face_yolov8m.pt` instead of `face_yolov9c.pt`, and the face fix reads the main sentence instead of a second
 prompt. Left out: its LoRA (via LoRA Manager), 4x-UltraSharp (Phóng to covers upscaling), and its helper nodes (rgthree,
 Easy-Use GPU cleanup, sound).
+
+## Second engine: Anima (added to phase 1)
+
+A **Bộ máy** (engine) choice on the screen: Z-Image Turbo (`natural` in `app.json`) or Anima (`anima`, same shape plus
+`negative`). Anima (CircleStone Labs, ~2B, Cosmos-Predict2 DiT with a Qwen3 0.6B text encoder) is natively supported by
+this ComfyUI; settings follow its blueprint `Text to Image (Anima).json`: `qwen_3_06b_base` (CLIPLoader type
+`stable_diffusion`), `qwen_image_vae`, 30 steps, CFG 4, `er_sde` / `simple`, no `ModelSamplingAuraFlow` (the model's own
+shift is 3). Unlike Turbo it has a **real negative**: a Negative field (blueprint default) plus `negative_locked` and,
+through `guardGraph`, the minor block. Hires is off by default (15 steps at denoise 0.5 on top of 30); face fix runs
+10 steps at denoise 0.4. Each engine keeps its own form (`Ui.natural`, `Ui.anima`); only the description carries over
+when switching. Jobs carry `engine`, so Dùng lại reopens the right one. `_arch` labels Anima models (`llm_adapter.`)
+and LoRAs (Cosmos `mlp.layer1` / adaLN names) as `anima`.
 
 ## Phase 2 (after phase 1 is used for a while)
 

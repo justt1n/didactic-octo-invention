@@ -6,19 +6,32 @@ import { Textarea } from '@/components/ui/textarea'
 import { Pills, RunButton } from '@/components/Controls'
 import { FieldRenderer, randomSeed } from '@/components/FieldRenderer'
 import { FileField, LoraList } from '@/components/ModelPanel'
-import { NATURAL, type AppConfig, type Values } from '@/lib/graph'
+import { ENGINES, NATURAL, type AppConfig, type Engine, type Values } from '@/lib/graph'
 import { minorWordsIn } from '@/lib/reveal'
 
 const COUNTS = [1, 2, 4]
 
-type Props = { cfg: AppConfig; values: Values; setValues: (v: Values) => void; onGenerate: (batch: Values[]) => void }
+type Props = {
+  cfg: AppConfig
+  engine: Engine
+  setEngine: (e: Engine) => void
+  values: Values
+  setValues: (v: Values) => void
+  onGenerate: (batch: Values[]) => void
+}
+
+const ABOUT: Record<Engine, string> = {
+  natural: 'Z-Image-Turbo: 8 bước, nhanh, không có negative.',
+  anima: 'Anima: 30 bước, chậm hơn, có negative thật; hiểu cả câu văn lẫn tag danbooru.',
+}
 
 /**
- * Mô tả tự nhiên: Z-Image-Turbo from a plain-sentence description (docs/DESIGN_NATURAL_SCREEN.md). Its form is its own
- * (Ui.natural), sent with step 'natural' so buildPrompt fills app.json's `natural` graph.
+ * Mô tả tự nhiên: a plain-sentence description run on Z-Image-Turbo or Anima (docs/DESIGN_NATURAL_SCREEN.md). Each
+ * engine keeps its own form; jobs carry step 'natural' and `engine`, so buildPrompt fills that engine's app.json graph.
  */
-export function NaturalPage({ cfg, values, setValues, onGenerate }: Props) {
-  const fields = cfg.natural?.fields ?? []
+export function NaturalPage({ cfg, engine, setEngine, values, setValues, onGenerate }: Props) {
+  const n = cfg[engine]
+  const fields = n?.fields ?? []
   const field = (id: string) => fields.find((f) => f.id === id)
   const set = (id: string, v: string | number | boolean) => setValues({ ...values, [id]: v })
   const count = Number(values.count ?? 1)
@@ -38,13 +51,20 @@ export function NaturalPage({ cfg, values, setValues, onGenerate }: Props) {
     onGenerate(batch)
   }
 
-  if (!cfg.natural) return <p className="text-muted-foreground text-sm">app.json chưa có mục natural.</p>
+  const engines = ENGINES.filter((e) => cfg[e])
+  if (!n) return <p className="text-muted-foreground text-sm">app.json chưa có mục {engine}.</p>
   return (
     <div className="space-y-5">
       <p className="text-muted-foreground text-sm">
-        Tả bức ảnh bằng câu văn như kể lại cho người khác: ai, mặc gì, đang làm gì, ở đâu, ánh sáng, góc máy. Chạy model Z-Image-Turbo (8 bước, không có
-        negative), tách riêng với Tạo ảnh. Ảnh vẫn lưu vào Thư viện; Phóng to, Biến thể, Sửa ảnh dùng được với ảnh ở đây.
+        Tả bức ảnh bằng câu văn như kể lại cho người khác: ai, mặc gì, đang làm gì, ở đâu, ánh sáng, góc máy. Tách riêng với Tạo ảnh. Ảnh vẫn lưu vào Thư viện;
+        Phóng to, Biến thể, Sửa ảnh dùng được với ảnh ở đây.
       </p>
+      {engines.length > 1 && (
+        <div className="space-y-1">
+          <Pills label="Bộ máy" options={engines.map((e) => ({ value: e, label: cfg[e]!.label }))} value={engine} onChange={(e) => setEngine(e)} />
+          <p className="text-muted-foreground text-xs">{ABOUT[engine]}</p>
+        </div>
+      )}
       <div className="space-y-2">
         <Label htmlFor="natural-prompt">Mô tả</Label>
         <Textarea
@@ -73,25 +93,26 @@ export function NaturalPage({ cfg, values, setValues, onGenerate }: Props) {
         <Pills label="Số ảnh" options={COUNTS.map((n) => ({ value: n, label: n }))} value={count} onChange={(n) => set('count', n)} />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        {(['seed', 'steps', 'sampler'] as const).map((id) => {
+        {(['negative', 'seed', 'steps', 'cfg', 'sampler'] as const).map((id) => {
           const f = field(id)
           return (
             f && (
-              <FieldRenderer
-                key={id}
-                cfg={cfg}
-                field={f}
-                value={(values[id] ?? f.default) as string | number}
-                onChange={(v) => set(id, v)}
-                seedLocked={locked}
-                onSeedLock={(l) => set('seedLocked', l)}
-              />
+              <div key={`${engine}.${id}`} className={f.type === 'textarea' ? 'sm:col-span-2' : undefined}>
+                <FieldRenderer
+                  cfg={cfg}
+                  field={f}
+                  value={(values[id] ?? f.default) as string | number}
+                  onChange={(v) => set(id, v)}
+                  seedLocked={locked}
+                  onSeedLock={(l) => set('seedLocked', l)}
+                />
+              </div>
             )
           )
         })}
       </div>
       <div className="space-y-3">
-        {(cfg.natural?.toggles ?? []).map((t) => (
+        {(n.toggles ?? []).map((t) => (
           <div key={t.id} className="flex items-start gap-3">
             <Switch id={`natural-${t.id}`} checked={Boolean(values[`toggle.${t.id}`] ?? t.default)} onCheckedChange={(on) => set(`toggle.${t.id}`, on)} />
             <div className="space-y-0.5">
@@ -102,7 +123,7 @@ export function NaturalPage({ cfg, values, setValues, onGenerate }: Props) {
         ))}
       </div>
       <details open className="rounded-lg border px-3 py-2">
-        <summary className="cursor-pointer text-sm font-medium">Model Z-Image (3 file) và LoRA</summary>
+        <summary className="cursor-pointer text-sm font-medium">Model {n.label} (3 file) và LoRA</summary>
         <div className="space-y-3 pt-3">
           {fields
             .filter((f) => f.type === 'file')

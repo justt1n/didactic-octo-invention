@@ -68,7 +68,9 @@ import {
   applyStep,
   buildPrompt,
   NATURAL,
+  engineOf,
   naturalDefaults,
+  type Engine,
   builderState,
   compose,
   defaults,
@@ -117,8 +119,10 @@ type Ui = {
   charTab: 'face' | 'wardrobe'
   grid: GridSize
   random?: Values
-  /** Mô tả tự nhiên form (its own fields, app.json natural) */
+  /** Mô tả tự nhiên forms, one per engine (its own fields, app.json natural / anima), and the engine shown */
   natural?: Values
+  anima?: Values
+  engine?: Engine
   library?: LibraryFilter
 }
 
@@ -874,6 +878,7 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
   const upscales = jobs.filter((j) => j.params.step === 'upscale' && shown(j))
   const variations = jobs.filter((j) => j.params.step === 'vary' && shown(j))
   const naturals = jobs.filter((j) => j.params.step === NATURAL && shown(j))
+  const engine: Engine = ui.engine && cfg[ui.engine] ? ui.engine : 'natural'
   // the Ngẫu nhiên tab keeps its own reveal settings + count, starting from the studio's
   const randomVals: Values = ui.random ?? {
     level: values.level,
@@ -926,7 +931,8 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
   // "Dùng lại" lands on the page that makes this kind of image, with the form it will really send
   const reuse = (p: Values) => {
     if (p.step === NATURAL) {
-      setUi({ view: 'natural', natural: { ...naturalDefaults(cfg), ...p } })
+      const e = engineOf(p)
+      setUi({ view: 'natural', engine: e, [e]: { ...naturalDefaults(cfg, e), ...p } })
       return toast.success('Đã nạp thông số vào Mô tả tự nhiên')
     }
     setValues(reuseForm(cfg, p))
@@ -1161,8 +1167,11 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
       controls: (
         <NaturalPage
           cfg={cfg}
-          values={{ ...naturalDefaults(cfg), ...ui.natural }}
-          setValues={(v) => setUi({ natural: v })}
+          engine={engine}
+          // the description carries over to the other engine; everything else stays per engine
+          setEngine={(e) => setUi({ engine: e, [e]: { ...ui[e], prompt: ui[engine]?.prompt ?? '' } })}
+          values={{ ...naturalDefaults(cfg, engine), ...ui[engine] }}
+          setValues={(v) => setUi({ [engine]: v })}
           onGenerate={(b) => void enqueue(b)}
         />
       ),

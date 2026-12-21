@@ -204,6 +204,9 @@ def _arch(path, lora=False):
         return "flux"
     if has("joint_blocks"):
         return "sd3"
+    # Anima (Cosmos-Predict2 DiT + LLM adapter): the adapter in a model, Cosmos `mlp.layer1` / adaLN names in a LoRA
+    if has("llm_adapter.", "llm_adapter_") or (lora and has("mlp.layer1", "mlp_layer1", "adaln_modulation")):
+        return "anima"
     # Z-Image (Lumina 2 layout): refiner stacks around the main layers; also catches Lumina 2 itself
     if has("noise_refiner.", "context_refiner."):
         return "zimage"

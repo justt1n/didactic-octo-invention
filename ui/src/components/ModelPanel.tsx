@@ -16,6 +16,7 @@ const ARCH: Record<string, string> = {
   flux: 'Flux: cần graph khác',
   sd3: 'SD3: cần graph khác',
   zimage: 'Z-Image (màn Mô tả tự nhiên)',
+  anima: 'Anima (màn Mô tả tự nhiên)',
 }
 /** a file the field's graph can load: its family (default SDXL), or a file whose family is not known */
 const ok = (m: ModelInfo, family = 'sdxl') => family === 'any' || m.arch === family || m.arch === 'unknown'
@@ -99,7 +100,7 @@ export function LoraList({ cfg, f, values, setValues }: { cfg: AppConfig; f: Fie
       <Button variant="outline" size="sm" disabled={!free.length} onClick={() => put([...loras, { name: free[0].name, strength: 0.8 }])}>
         <Plus /> Thêm LoRA
       </Button>
-      {files && !free.length && <p className="text-muted-foreground text-xs">Chưa có LoRA {f.family === 'zimage' ? 'Z-Image' : 'SDXL'} nào: thả file .safetensors vào models/loras rồi mở lại bảng này.</p>}
+      {files && !free.length && <p className="text-muted-foreground text-xs">Chưa có LoRA {ARCH[f.family ?? 'sdxl']?.split(' ')[0] ?? f.family} nào: thả file .safetensors vào models/loras rồi mở lại bảng này.</p>}
     </div>
   )
 }

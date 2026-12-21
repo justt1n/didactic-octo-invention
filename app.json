@@ -1599,9 +1599,9 @@
     "85": "Sửa vùng tô",
     "112": "Phóng to (ESRGAN)",
     "115": "Thêm chi tiết",
-    "208": "Tạo ảnh (Z-Image)",
-    "212": "Hires (Z-Image)",
-    "214": "Sửa mặt (Z-Image)"
+    "208": "Tạo ảnh (mô tả)",
+    "212": "Hires (mô tả)",
+    "214": "Sửa mặt (mô tả)"
   },
   "steps": {
     "character": {
@@ -4384,6 +4384,7 @@
     }
   },
   "natural": {
+    "label": "Z-Image Turbo",
     "locked": {
       "target": "203.text",
       "text": "Every person in the image is an adult."
@@ -4835,5 +4836,482 @@
         }
       }
     ]
+  },
+  "anima": {
+    "label": "Anima",
+    "workflow": {
+      "201": {
+        "class_type": "UNETLoader",
+        "inputs": {
+          "unet_name": "anima-base-v1.0.safetensors",
+          "weight_dtype": "default"
+        },
+        "_meta": {
+          "title": "Model Anima (field model)"
+        }
+      },
+      "202": {
+        "class_type": "CLIPLoader",
+        "inputs": {
+          "clip_name": "qwen_3_06b_base.safetensors",
+          "type": "stable_diffusion",
+          "device": "default"
+        },
+        "_meta": {
+          "title": "Bộ mã hoá chữ Qwen3 0.6B (field text_encoder)"
+        }
+      },
+      "203": {
+        "class_type": "CLIPTextEncode",
+        "inputs": {
+          "clip": [
+            "202",
+            0
+          ],
+          "text": ""
+        },
+        "_meta": {
+          "title": "Mô tả (field prompt + natural.locked)"
+        }
+      },
+      "204": {
+        "class_type": "CLIPTextEncode",
+        "inputs": {
+          "clip": [
+            "202",
+            0
+          ],
+          "text": ""
+        },
+        "_meta": {
+          "title": "Negative (field negative + negative_locked)"
+        }
+      },
+      "205": {
+        "class_type": "EmptyLatentImage",
+        "inputs": {
+          "width": 832,
+          "height": 1216,
+          "batch_size": 1
+        },
+        "_meta": {
+          "title": "Khung ảnh (field size)"
+        }
+      },
+      "206": {
+        "class_type": "VAELoader",
+        "inputs": {
+          "vae_name": "qwen_image_vae.safetensors"
+        },
+        "_meta": {
+          "title": "VAE (field vae)"
+        }
+      },
+      "208": {
+        "class_type": "KSampler",
+        "inputs": {
+          "model": [
+            "201",
+            0
+          ],
+          "seed": 0,
+          "steps": 30,
+          "cfg": 4,
+          "sampler_name": "er_sde",
+          "scheduler": "simple",
+          "positive": [
+            "203",
+            0
+          ],
+          "negative": [
+            "204",
+            0
+          ],
+          "latent_image": [
+            "205",
+            0
+          ],
+          "denoise": 1
+        },
+        "_meta": {
+          "title": "Tạo ảnh Anima"
+        }
+      },
+      "209": {
+        "class_type": "VAEDecode",
+        "inputs": {
+          "samples": [
+            "208",
+            0
+          ],
+          "vae": [
+            "206",
+            0
+          ]
+        }
+      },
+      "210": {
+        "class_type": "SaveImage",
+        "inputs": {
+          "images": [
+            "214",
+            0
+          ],
+          "filename_prefix": "xianxia_app"
+        }
+      },
+      "211": {
+        "class_type": "LatentUpscaleBy",
+        "inputs": {
+          "samples": [
+            "208",
+            0
+          ],
+          "upscale_method": "bislerp",
+          "scale_by": 1.2
+        },
+        "_meta": {
+          "title": "Hires: phóng latent ×1.2 (toggle hires)"
+        }
+      },
+      "212": {
+        "class_type": "KSampler",
+        "inputs": {
+          "model": [
+            "201",
+            0
+          ],
+          "seed": 0,
+          "steps": 15,
+          "cfg": 4,
+          "sampler_name": "er_sde",
+          "scheduler": "simple",
+          "positive": [
+            "203",
+            0
+          ],
+          "negative": [
+            "204",
+            0
+          ],
+          "latent_image": [
+            "211",
+            0
+          ],
+          "denoise": 0.5
+        },
+        "_meta": {
+          "title": "Hires Anima"
+        }
+      },
+      "213": {
+        "class_type": "VAEDecode",
+        "inputs": {
+          "samples": [
+            "212",
+            0
+          ],
+          "vae": [
+            "206",
+            0
+          ]
+        }
+      },
+      "215": {
+        "class_type": "UltralyticsDetectorProvider",
+        "inputs": {
+          "model_name": "bbox/face_yolov8m.pt"
+        },
+        "_meta": {
+          "title": "Nhận diện mặt (toggle face)"
+        }
+      },
+      "214": {
+        "class_type": "FaceDetailer",
+        "inputs": {
+          "image": [
+            "213",
+            0
+          ],
+          "model": [
+            "201",
+            0
+          ],
+          "clip": [
+            "202",
+            0
+          ],
+          "vae": [
+            "206",
+            0
+          ],
+          "positive": [
+            "203",
+            0
+          ],
+          "negative": [
+            "204",
+            0
+          ],
+          "bbox_detector": [
+            "215",
+            0
+          ],
+          "guide_size": 512,
+          "guide_size_for": true,
+          "max_size": 2432,
+          "seed": 0,
+          "steps": 10,
+          "cfg": 4,
+          "sampler_name": "er_sde",
+          "scheduler": "simple",
+          "denoise": 0.4,
+          "feather": 7,
+          "noise_mask": true,
+          "force_inpaint": false,
+          "bbox_threshold": 0.5,
+          "bbox_dilation": 0,
+          "bbox_crop_factor": 4,
+          "sam_detection_hint": "center-1",
+          "sam_dilation": 0,
+          "sam_threshold": 0.93,
+          "sam_bbox_expansion": 0,
+          "sam_mask_hint_threshold": 0.7,
+          "sam_mask_hint_use_negative": "False",
+          "drop_size": 10,
+          "wildcard": "",
+          "cycle": 1
+        },
+        "_meta": {
+          "title": "Sửa mặt Anima (toggle face)"
+        }
+      }
+    },
+    "fields": [
+      {
+        "id": "prompt",
+        "label": "Mô tả",
+        "type": "textarea",
+        "default": "",
+        "targets": [
+          "203.text"
+        ],
+        "hint": "Câu văn, tag danbooru, hoặc trộn cả hai"
+      },
+      {
+        "id": "negative",
+        "label": "Negative",
+        "type": "textarea",
+        "default": "worst quality, low quality, score_1, score_2, score_3, blurry, jpeg artifacts, sepia",
+        "targets": [
+          "204.text"
+        ],
+        "hint": "Những gì không muốn thấy. App luôn thêm phần chặn cố định vào cuối"
+      },
+      {
+        "id": "size",
+        "label": "Khung ảnh",
+        "type": "select",
+        "default": "portrait",
+        "options": [
+          {
+            "value": "portrait",
+            "label": "Dọc 832×1216",
+            "set": {
+              "205.width": 832,
+              "205.height": 1216
+            }
+          },
+          {
+            "value": "square",
+            "label": "Vuông 1024×1024",
+            "set": {
+              "205.width": 1024,
+              "205.height": 1024
+            }
+          },
+          {
+            "value": "landscape",
+            "label": "Ngang 1216×832",
+            "set": {
+              "205.width": 1216,
+              "205.height": 832
+            }
+          },
+          {
+            "value": "wide",
+            "label": "Rộng 1344×768 (16:9)",
+            "set": {
+              "205.width": 1344,
+              "205.height": 768
+            }
+          }
+        ]
+      },
+      {
+        "id": "seed",
+        "label": "Seed",
+        "type": "seed",
+        "default": 0,
+        "targets": [
+          "208.seed",
+          "212.seed",
+          "214.seed"
+        ],
+        "lockable": true,
+        "hint": "Mở khoá: mỗi ảnh một seed mới. Khoá: giữ seed, nhiều ảnh thì seed tăng dần"
+      },
+      {
+        "id": "steps",
+        "label": "Steps",
+        "type": "number",
+        "default": 30,
+        "min": 10,
+        "max": 50,
+        "targets": [
+          "208.steps"
+        ],
+        "hint": "Mẫu của ComfyUI dùng 30 bước"
+      },
+      {
+        "id": "cfg",
+        "label": "CFG",
+        "type": "number",
+        "default": 4,
+        "min": 1,
+        "max": 8,
+        "step": 0.5,
+        "targets": [
+          "208.cfg",
+          "212.cfg",
+          "214.cfg"
+        ],
+        "hint": "Mẫu dùng 4; cao hơn thì bám mô tả hơn nhưng dễ gắt màu"
+      },
+      {
+        "id": "sampler",
+        "label": "Sampler",
+        "type": "select",
+        "default": "er_sde",
+        "hint": "er_sde theo mẫu gốc của ComfyUI",
+        "options": [
+          {
+            "value": "er_sde",
+            "label": "ER SDE",
+            "set": {
+              "208.sampler_name": "er_sde",
+              "212.sampler_name": "er_sde",
+              "214.sampler_name": "er_sde"
+            }
+          },
+          {
+            "value": "euler_ancestral",
+            "label": "Euler a",
+            "set": {
+              "208.sampler_name": "euler_ancestral",
+              "212.sampler_name": "euler_ancestral",
+              "214.sampler_name": "euler_ancestral"
+            }
+          },
+          {
+            "value": "dpmpp_2m",
+            "label": "DPM++ 2M",
+            "set": {
+              "208.sampler_name": "dpmpp_2m",
+              "212.sampler_name": "dpmpp_2m",
+              "214.sampler_name": "dpmpp_2m"
+            }
+          }
+        ]
+      },
+      {
+        "id": "model",
+        "label": "Model Anima",
+        "group": "model",
+        "type": "file",
+        "folder": "diffusion_models",
+        "family": "anima",
+        "default": "anima-base-v1.0.safetensors",
+        "targets": [
+          "201.unet_name"
+        ],
+        "info": "Model nhánh Anima (Civitai: Base model Anima), bỏ vào data/models/diffusion_models. Bản gốc anima-base-v1.0.safetensors ~4 GB."
+      },
+      {
+        "id": "text_encoder",
+        "label": "Bộ mã hoá chữ",
+        "group": "model",
+        "type": "file",
+        "folder": "text_encoders",
+        "family": "any",
+        "default": "qwen_3_06b_base.safetensors",
+        "targets": [
+          "202.clip_name"
+        ],
+        "info": "File qwen_3_06b_base.safetensors (~1.2 GB) trong data/models/text_encoders. Không dùng chung với Qwen 4B của Z-Image."
+      },
+      {
+        "id": "vae",
+        "label": "VAE",
+        "group": "model",
+        "type": "file",
+        "folder": "vae",
+        "family": "any",
+        "default": "qwen_image_vae.safetensors",
+        "targets": [
+          "206.vae_name"
+        ],
+        "info": "File qwen_image_vae.safetensors (~250 MB) trong data/models/vae."
+      },
+      {
+        "id": "loras",
+        "label": "LoRA",
+        "group": "model",
+        "type": "loras",
+        "family": "anima",
+        "default": "[]",
+        "info": "LoRA huấn luyện cho Anima, bỏ vào data/models/loras. LoRA SDXL và Z-Image không dùng được ở đây."
+      }
+    ],
+    "toggles": [
+      {
+        "id": "hires",
+        "label": "Hires ×1.2",
+        "default": false,
+        "hint": "Phóng latent ×1.2 rồi vẽ lại 15 bước (denoise 0.5): nét hơn, chậm thêm khoảng một nửa",
+        "off": {
+          "rewire": {
+            "214.image": [
+              "209",
+              0
+            ]
+          },
+          "remove": [
+            "211",
+            "212",
+            "213"
+          ]
+        }
+      },
+      {
+        "id": "face",
+        "label": "Sửa mặt",
+        "default": true,
+        "hint": "Tìm mặt rồi vẽ lại 10 bước (denoise 0.4)",
+        "off": {
+          "bypass": {
+            "214": "image"
+          },
+          "remove": [
+            "215"
+          ]
+        }
+      }
+    ],
+    "locked": {
+      "target": "203.text",
+      "text": "Every person in the image is an adult."
+    },
+    "negative": "204.text"
   }
 }

@@ -21,7 +21,7 @@ import {
   type AppConfig,
   type Graph,
 } from './graph'
-import { revealOf } from './reveal'
+import { minorBlock, revealOf } from './reveal'
 import { promptsOf } from './prompt'
 
 const cfg: AppConfig = JSON.parse(readFileSync(new URL('../../../app.json', import.meta.url), 'utf8'))
@@ -416,4 +416,24 @@ test('Mô tả tự nhiên LoRAs sit between the Z-Image loaders and every reade
   expect(g['203'].inputs.clip).toEqual(['931', 1])
   expect(g['214'].inputs).toMatchObject({ clip: ['931', 1] })
   expect(buildPrompt(cfg, { ...naturalDefaults(cfg), prompt: 'A woman' })['930']).toBeUndefined()
+})
+
+test('Mô tả tự nhiên on Anima: own files, real negative with the locked and minor blocks, its LoRAs on the UNET', () => {
+  const v = { ...naturalDefaults(cfg, 'anima'), prompt: '1girl, a woman in a white hanfu on a cliff', seed: 7, cfg: 5 }
+  const g = buildPrompt(cfg, v)
+  expect(g['202'].inputs).toMatchObject({ clip_name: 'qwen_3_06b_base.safetensors', type: 'stable_diffusion' })
+  expect(g['206'].inputs.vae_name).toBe('qwen_image_vae.safetensors')
+  expect(g['208'].inputs).toMatchObject({ model: ['201', 0], seed: 7, steps: 30, cfg: 5, sampler_name: 'er_sde', negative: ['204', 0] })
+  expect(g['203'].inputs.text).toBe('1girl, a woman in a white hanfu on a cliff. Every person in the image is an adult.')
+  const neg = String(g['204'].inputs.text)
+  expect(neg).toMatch(/^worst quality, low quality, score_1/)
+  expect(neg).toContain(cfg.negative_locked.text)
+  expect(neg).toContain(minorBlock())
+  // hires off by default on Anima (30 steps already); face fix on
+  expect(g['211']).toBeUndefined()
+  expect(g['214'].inputs).toMatchObject({ image: ['209', 0], negative: ['204', 0] })
+  const l = buildPrompt(cfg, { ...v, loras: JSON.stringify([{ name: 'a.safetensors', strength: 0.5 }]) })
+  expect(l['208'].inputs.model).toEqual(['930', 0])
+  // a Z-Image form keeps its own graph: no negative text, no Anima files
+  expect(buildPrompt(cfg, { ...naturalDefaults(cfg), prompt: 'A woman' })['204'].class_type).toBe('ConditioningZeroOut')
 })

@@ -13,7 +13,7 @@ const STEPS: Record<string, string> = {
   edit: 'Sửa ảnh',
   upscale: 'Phóng to',
   vary: 'Biến thể',
-  natural: 'Mô tả tự nhiên (Z-Image)',
+  natural: 'Mô tả tự nhiên',
 }
 const TOGGLES: [string, string][] = [
   ['hires', 'Hires'],
@@ -82,7 +82,7 @@ export function MetaPanel({ cfg, params, size }: { cfg: AppConfig; params: Value
   return (
     <div className="space-y-3 text-sm">
       <dl className="divide-border divide-y">
-        <Row label="Loại" value={[STEPS[step] ?? step, p('random_caption')].filter(Boolean).join(' · ')} />
+        <Row label="Loại" value={[STEPS[step] ?? step, p('engine') === 'anima' ? 'Anima' : step === 'natural' ? 'Z-Image' : '', p('random_caption')].filter(Boolean).join(' · ')} />
         <Row label="Nhân vật" value={[p('characterName'), p('outfitName')].filter(Boolean).join(' · ')} />
         {outside && <Row label="Ảnh gốc" value="Từ ngoài app (không có prompt gốc)" />}
         {!outside && TEXTS.map(([k, label]) => <Row key={k} label={label} value={p(k)} copy />)}
