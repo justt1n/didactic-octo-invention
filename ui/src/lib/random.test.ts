@@ -93,3 +93,11 @@ test('random and semi-random images hold no clashing pair; typed text counts', (
   expect(rainy.filter((f) => f['b.scene.time'] === 'stars')).toEqual([])
   expect(clashesOf(cfg, { ...defaults(cfg), 'b.scene.time': 'day', 'b.scene.extra': 'moonlight' })).toEqual(['Ban ngày ↔ Ánh trăng'])
 })
+
+test('typed text takes its attribute: no second time of day, gaze or hair style against it', () => {
+  const forms = (extra: string) => Array.from({ length: 200 }, (_, i) => randomForm(cfg, { extra }, seeded(i + 1)))
+  expect(forms('night').filter((f) => f['b.scene.time'])).toEqual([])
+  expect(forms('looking at viewer').filter((f) => f['b.scene.gaze'])).toEqual([])
+  expect(forms('short hair').filter((f) => /braid|ponytail|twintails|sidelock/.test(String(f['b.character.hairstyle'] ?? '')))).toEqual([])
+  expect(forms('').filter((f) => f['b.character.race'] === 'ghost')).toEqual([])
+})

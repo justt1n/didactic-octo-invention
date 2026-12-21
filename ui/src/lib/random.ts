@@ -9,12 +9,14 @@ const PIN: Record<string, Record<string, string>> = { character: { style: 'cinem
 const SKIP: Record<string, string[]> = { outfit: ['reveal'], scene: ['pose'] }
 /**
  * options never picked: close-up crops the action away, from-behind hides the gaze, eye expressions fight the gaze;
- * skin only fair-rosy or natural asian (the user dislikes tan, ghost-white and shiny "glowing" skin)
+ * skin only fair-rosy or natural asian (the user dislikes tan, ghost-white and shiny "glowing" skin); the ghost race
+ * is "ghostly pale skin", the same ghost-white
  */
 const NEVER: Record<string, string[]> = {
   'scene.shot': ['closeup', 'behind'],
   'character.expression': ['closed', 'wink'],
   'character.skin': ['tan', 'olive', 'porcelain', 'glowing'],
+  'character.race': ['ghost'],
 }
 /** chance an attribute is left out: effects and "pro" details now and then */
 const KEEP: Record<string, number> = { 'scene.fx': 0.3, 'scene.weather': 0.5, 'outfit.accessories': 0.6, 'character.makeup': 0.5 }
@@ -31,6 +33,9 @@ const keysOf = (s: string) => {
   return list.split(',').map((id) => `${b}.${a}.${id}`)
 }
 const INDOOR = 'scene.place.palace,bedchamber,teahouse,library,cave,bath'
+/** indoors with no open side: SDXL draws a palace hall or teahouse open, with snow or stars past the pillars */
+const ENCLOSED = 'scene.place.bedchamber,library,cave,bath'
+const POSES = 'scene.pose.standing,sitting,kneeling,lying,reclining,side_lying,leaning,lookback,stretch,hair,hug_knees,floating,dance,crossed,on_back,bathing'
 const DRY = 'scene.place.peak,palace,bedchamber,bamboo,peach,sect,cave,battle,market,teahouse,snow,desert,heaven,garden,library'
 /**
  * Picks that make no sense together: any option on the left with any on the right. Body shape and outfit pairs are
@@ -40,14 +45,18 @@ const CLASH: [string, string][] = [
   // sky and light
   ['scene.time.day,golden,dawn', 'scene.light.moon'],
   ['scene.time.day,dawn', 'scene.weather.fireflies'],
-  ['scene.time.day', 'scene.light.candle,lantern'],
+  ['scene.time.day', 'scene.light.lantern'],
   ['scene.time.day', 'scene.action.skylantern'],
-  ['scene.time.stars', 'scene.weather.rain,snow,clouds'],
+  ['scene.time.stars', 'scene.weather.rain,snow'],
+  ['scene.weather.rain', 'scene.action.skylantern'],
+  ['scene.place.market,underworld', 'scene.time.day,dawn'],
   ['scene.time.stars', 'scene.action.umbrella'],
   ['scene.place.desert', 'scene.weather.snow,rain,fireflies'],
-  [INDOOR, 'scene.weather.rain,snow,leaves,wind,clouds'],
-  [INDOOR, 'scene.time.stars'],
-  [INDOOR, 'scene.action.umbrella,skylantern,flysword,koi,water,bathe_feet,flowers,herbs'],
+  ['scene.place.desert', 'scene.action.umbrella'],
+  [ENCLOSED, 'scene.weather.rain,snow,leaves,wind,clouds'],
+  [ENCLOSED, 'scene.time.stars'],
+  [INDOOR, 'scene.action.umbrella,skylantern,flysword,koi,water,bathe_feet,flowers,herbs,wind'],
+  ['scene.place.bath', 'scene.action.sword,stroll,alchemy,go,paint,letter,embroider,guqin,cat'],
   // water
   [DRY, 'scene.action.koi,water,bathe_feet'],
   [DRY, 'scene.pose.bathing'],
@@ -60,20 +69,30 @@ const CLASH: [string, string][] = [
   ['scene.gaze.closed', 'character.expression.wink'],
   ['character.expression.closed', 'scene.gaze.viewer,away,distance,down,up,side,task,dreamy'],
   ['scene.gaze.task', 'scene.action.stroll,wind,doze,beckon,flysword'],
+  // no action to watch: semi-random draws a pose instead of an action half the time
+  ['scene.gaze.task', POSES],
   ['scene.action.doze', 'scene.gaze.viewer,distance,up,task'],
   ['scene.action.mirror', 'scene.gaze.viewer,distance,up'],
   ['scene.action.beckon', 'scene.gaze.away,distance,down,side,closed'],
-  ['character.vibe.shy', 'scene.gaze.viewer'],
+  ['character.vibe.fierce,seductive,proud', 'scene.gaze.closed,dreamy'],
   ['character.vibe.proud', 'scene.gaze.up'],
   // mood
-  ['character.vibe.fierce,demonic', 'scene.mood.serene,romantic'],
-  ['character.vibe.gentle,serene,shy,playful', 'scene.mood.dark'],
-  ['character.expression.tearful', 'character.vibe.playful,seductive,heroic,proud'],
-  ['character.expression.smile,tongue,wink', 'character.vibe.melancholy,fierce,cold'],
-  ['scene.mood.sad', 'character.expression.smile,tongue,wink'],
+  // a sad, icy or menacing smile and tears on a proud face draw well: only the playful faces clash
+  ['character.vibe.fierce', 'scene.mood.serene,romantic'],
+  ['character.vibe.demonic', 'scene.mood.serene'],
+  ['character.vibe.shy,playful', 'scene.mood.dark'],
+  ['character.expression.tearful', 'character.vibe.playful,seductive'],
+  ['character.expression.tongue,wink', 'character.vibe.melancholy,fierce,cold'],
+  ['scene.mood.sad', 'character.expression.tongue,wink'],
+  ['character.expression.pout', 'character.vibe.gentle,seductive,demonic'],
+  // the mouth is on the flute
+  ['scene.action.flute', 'character.expression.lip_bite,pout,tongue,smirk'],
+  ['scene.action.comb', 'character.hairstyle.bun,twin,braid,ponytail,twintails'],
   ['scene.mood.sad', 'character.vibe.playful'],
   // framing: the action or pose falls out of the frame, or is too small to read
-  ['scene.shot.closeup,upper', 'scene.action.bathe_feet,stroll,flysword'],
+  ['scene.shot.closeup,upper', 'scene.action.bathe_feet,flysword'],
+  ['scene.shot.closeup', 'scene.action.stroll'],
+  ['scene.shot.cowboy', 'scene.action.bathe_feet'],
   ['scene.shot.closeup,upper', 'scene.pose.crossed,hug_knees,kneeling'],
   ['scene.shot.wide', 'scene.action.embroider,letter'],
   ['character.hairlen.short', 'character.hairstyle.braid,ponytail,twintails,sidelock'],
@@ -149,6 +168,8 @@ export function randomState(
   for (const a of cfg.builders[b].attrs) {
     const key = `${b}.${a.id}`
     if (only ? !only.includes(a.id) : SKIP[b]?.includes(a.id)) continue
+    // already there, picked or typed ("night" in the extra text): a second time of day would fight it
+    if (!a.multi && a.options.some((o) => taken.has(`${key}.${o.id}`))) continue
     const pinned = PIN[b]?.[a.id]
     if (pinned && a.options.some((o) => o.id === pinned)) {
       st[a.id] = pinned
@@ -181,7 +202,7 @@ export function randomForm(cfg: AppConfig, user: Values, rng: Rng = Math.random)
   const caption: string[] = []
   const extra = String(user.extra ?? '').trim()
   // what the extra text already says counts as taken: "rain" keeps a starry sky out
-  const taken = picksOf(cfg, { 'b.scene.extra': extra })
+  const taken = picksOf(cfg, Object.fromEntries(Object.keys(cfg.builders).map((b) => [`b.${b}.extra`, extra])))
   for (const b of ['character', 'outfit', 'scene']) if (cfg.builders[b]) v = applyBuilder(cfg.builders, b, v, randomState(cfg, b, rng, caption, taken))
   // an extra prompt asking for eye contact wins over the picked gaze
   const candid = v['b.scene.gaze'] !== 'viewer' && !/looking at viewer|eye contact/i.test(extra)
