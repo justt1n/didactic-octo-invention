@@ -13,11 +13,11 @@ shot
   .get('click')
   ?.split('|')
   .forEach((sel, i) => setTimeout(() => document.querySelector<HTMLElement>(sel)?.click(), 1500 + i * 500))
-// ?type=<text>: fill the first textarea as if typed, for screenshots of the description box
+// ?type=<text>[&typeAt=<css>]: fill that textarea (default the first) as if typed, for screenshots of the description box
 const typed = shot.get('type')
 if (typed)
   setTimeout(() => {
-    const ta = document.querySelector('textarea')
+    const ta = document.querySelector<HTMLTextAreaElement>(shot.get('typeAt') ?? 'textarea')
     if (!ta) return
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(ta, typed)
     ta.dispatchEvent(new Event('input', { bubbles: true }))

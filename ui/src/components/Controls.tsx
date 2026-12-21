@@ -9,7 +9,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { toggleOn, type AppConfig, type Values } from '@/lib/graph'
 import { revealOf } from '@/lib/reveal'
-import type { TagMark } from '@/lib/prompt'
+import { dropDups, markTags, stripFace } from '@/lib/prompt'
 
 /** Pill that opens a small menu. Children get `close` so picking an option shuts it. */
 export function Chip({
@@ -92,53 +92,139 @@ export function RunButton({ label, icon, onClick, disabled }: { label: string; i
 }
 
 /** Big description box + a row of chips and actions: the one input area of a page. */
+/**
+ * A prompt textarea that marks, behind the text, tags `settled` already holds (amber) and face tags that would
+ * override the character (dotted underline), with a line under it to drop either. Both undo from the toast.
+ * `text` = classes laying out the text, shared by the textarea and the highlight under it; `box` = textarea-only.
+ */
+export function PromptBox({
+  value,
+  onChange,
+  settled,
+  placeholder,
+  id,
+  text,
+  box,
+  note,
+  dupHint,
+}: {
+  value: string
+  onChange: (v: string) => void
+  settled: Set<string>
+  placeholder: string
+  id?: string
+  text: string
+  box: string
+  /** classes of the line under the box */
+  note: string
+  /** where the repeats come from, as a tooltip */
+  dupHint: string
+}) {
+  const back = useRef<HTMLDivElement>(null)
+  const marks = markTags(value, settled)
+  const dups = marks.filter((m) => m.dup).length
+  const faces = marks.filter((m) => m.face).length
+  const rewrite = (next: string, msg: string) => {
+    onChange(next)
+    toast.success(msg, { action: { label: 'Hoàn tác', onClick: () => onChange(value) } })
+  }
+  const layout = `${text} [overflow-wrap:break-word] whitespace-pre-wrap [scrollbar-gutter:stable]`
+  return (
+    <>
+      <div className="relative">
+        <div ref={back} aria-hidden className={`${layout} pointer-events-none absolute inset-0 overflow-hidden text-transparent`}>
+          {marks.map((m, i) => (
+            <span
+              key={i}
+              className={`${m.dup ? 'rounded-sm bg-amber-400/25' : ''} ${m.face ? 'underline decoration-sky-400 decoration-dotted decoration-2 underline-offset-4' : ''}`}
+            >
+              {m.text}
+            </span>
+          ))}
+          {'\u200b'}
+        </div>
+        <textarea
+          id={id}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onScroll={(e) => back.current && (back.current.scrollTop = e.currentTarget.scrollTop)}
+          placeholder={placeholder}
+          aria-label={placeholder}
+          className={`${layout} ${box} relative bg-transparent`}
+        />
+      </div>
+      {(dups > 0 || faces > 0) && (
+        <div className={`text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs ${note}`}>
+          {dups > 0 && (
+            <span className="flex items-center gap-1.5" title={`${dupHint} Khi gửi đi chỉ giữ một lần.`}>
+              <span className="rounded-sm bg-amber-400/25 px-1 text-amber-200">{dups} từ trùng</span> với cài đặt
+              <button
+                className="text-foreground underline-offset-2 hover:underline"
+                onClick={() => rewrite(dropDups(value, settled), `Đã bỏ ${dups} từ trùng`)}
+              >
+                Bỏ trùng
+              </button>
+            </span>
+          )}
+          {faces > 0 && (
+            <span className="flex items-center gap-1.5" title="Tóc, mắt, mặt, da, tuổi: prompt chép trên mạng hay có, sẽ đè lên nhân vật đang chọn">
+              <span className="underline decoration-sky-400 decoration-dotted decoration-2 underline-offset-4">{faces} từ về khuôn mặt</span>
+              <button
+                className="text-foreground underline-offset-2 hover:underline"
+                onClick={() => {
+                  const r = stripFace(value)
+                  rewrite(r.text, `Đã lọc: ${r.removed.join(', ')}`)
+                }}
+              >
+                Lọc mặt
+              </button>
+            </span>
+          )}
+        </div>
+      )}
+    </>
+  )
+}
+
 export function Composer({
   value,
   onChange,
   placeholder,
-  marks,
-  note,
+  settled,
   children,
 }: {
   value: string
   onChange: (v: string) => void
   placeholder: string
-  /** the text cut into pieces, highlighted behind the textarea (pieces must join back to `value`) */
-  marks?: TagMark[]
-  /** a line between the text and the chips */
-  note?: ReactNode
+  /** tags the rest of the form already sends: marks repeats and face tags in the text (Tạo ảnh only) */
+  settled?: Set<string>
   children: ReactNode
 }) {
-  const back = useRef<HTMLDivElement>(null)
-  // the highlight sits under a transparent textarea, so both must lay the text out the same way
-  const text = 'block w-full px-4 pt-3 pb-1 text-[0.95rem] leading-relaxed [overflow-wrap:break-word] whitespace-pre-wrap [scrollbar-gutter:stable]'
+  const text = 'block w-full px-4 pt-3 pb-1 text-[0.95rem] leading-relaxed'
+  const box = 'placeholder:text-muted-foreground/70 max-h-60 min-h-20 resize-y outline-none [field-sizing:content]'
   return (
     <div className="bg-card focus-within:ring-ring/40 rounded-xl border shadow-sm transition focus-within:ring-2">
-      <div className="relative">
-        {marks && (
-          <div ref={back} aria-hidden className={`${text} pointer-events-none absolute inset-0 overflow-hidden text-transparent`}>
-            {marks.map((m, i) => (
-              <span
-                key={i}
-                className={`${m.dup ? 'rounded-sm bg-amber-400/25' : ''} ${m.face ? 'underline decoration-sky-400 decoration-dotted decoration-2 underline-offset-4' : ''}`}
-              >
-                {m.text}
-              </span>
-            ))}
-            {'\u200b'}
-          </div>
-        )}
+      {settled ? (
+        <PromptBox
+          value={value}
+          onChange={onChange}
+          settled={settled}
+          placeholder={placeholder}
+          text={text}
+          box={box}
+          note="px-4 pb-1"
+          dupHint="Nhân vật, bộ đồ, gợi ý cảnh, style hoặc chính ô này đã có."
+        />
+      ) : (
         <textarea
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          onScroll={(e) => back.current && (back.current.scrollTop = e.currentTarget.scrollTop)}
           placeholder={placeholder}
           rows={3}
           aria-label={placeholder}
-          className={`${text} placeholder:text-muted-foreground/70 relative max-h-60 min-h-20 resize-y bg-transparent outline-none [field-sizing:content]`}
+          className={`${text} ${box} bg-transparent`}
         />
-      </div>
-      {note}
+      )}
       <div className="flex flex-wrap items-center gap-2 px-3 pt-1 pb-3">{children}</div>
     </div>
   )

@@ -13,7 +13,8 @@ import { ExternalImages, SourceChoices, SourceInPanel, type ImageSource } from '
 import { ExternalDrop, ExternalGrid, type ExternalTool } from '@/components/ExternalPage'
 import { UpscalePage, type UpscaleRequest } from '@/components/UpscalePage'
 import { VaryPage, type VaryRequest } from '@/components/VaryPage'
-import { randomForm } from '@/lib/random'
+import { fixedForm, randomForm } from '@/lib/random'
+import { promptsOf, tagSet } from '@/lib/prompt'
 import type { EditRequest } from '@/components/EditPanel'
 import { Gallery, type LibraryFilter } from '@/components/Gallery'
 import { LiveBar, type Job } from '@/components/LiveBar'
@@ -852,6 +853,10 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
   }
   // drafts by default: finish only the ones worth it (REVIEW.md F1)
   const randomMode = cfg.modes.find((m) => m.id === (randomVals.mode ?? 'fast')) ?? cfg.modes[0]
+  // what every random image's prompt holds whatever is drawn, for the repeat marks in Prompt bổ sung
+  const randomChar = chars.find((x) => x.name === randomVals.char)
+  const randomFixed = fixedForm(cfg, randomVals)
+  const randomSettled = tagSet(promptsOf(buildPrompt(cfg, randomChar ? withCharacter(cfg, randomFixed, randomChar) : randomFixed)).positive[0]?.text ?? '')
   const generateRandom = (n: number) => {
     const c = chars.find((x) => x.name === randomVals.char)
     const toggles = Object.fromEntries(Object.entries(randomMode?.toggles ?? {}).map(([t, on]) => [`toggle.${t}`, on]))
@@ -1168,6 +1173,7 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
           secondsPerImage={MODE_SECONDS[randomMode?.id ?? ''] ?? 0}
           favDrafts={favDrafts.length}
           onFinishFavorites={finishFavorites}
+          settled={randomSettled}
         />
       ),
       results: (

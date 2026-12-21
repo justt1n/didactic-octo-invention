@@ -1,9 +1,8 @@
 import { Dices, Wand2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { LevelPicker, Pills, RunButton } from '@/components/Controls'
+import { LevelPicker, Pills, PromptBox, RunButton } from '@/components/Controls'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Textarea } from '@/components/ui/textarea'
 import type { Character } from '@/lib/comfy'
 import type { AppConfig, Values } from '@/lib/graph'
 import { ANY_GIRLS } from '@/lib/random'
@@ -26,10 +25,12 @@ type Props = {
   /** favourite drafts in the grid not finished yet */
   favDrafts: number
   onFinishFavorites: () => void
+  /** tags every random image's prompt already holds (template, reveal, the saved character) */
+  settled: Set<string>
 }
 
 /** Everything random (character, outfit, place, action, gaze, framing); the user sets the reveal level and optional extra prompt. */
-export function RandomPage({ cfg, editTier, chars, values, setValues, onGenerate, secondsPerImage, favDrafts, onFinishFavorites }: Props) {
+export function RandomPage({ cfg, editTier, chars, values, setValues, onGenerate, secondsPerImage, favDrafts, onFinishFavorites, settled }: Props) {
   const count = Number(values.count ?? 4)
   const mode = String(values.mode ?? 'fast')
   // a character deleted since it was picked falls back to random
@@ -77,11 +78,16 @@ export function RandomPage({ cfg, editTier, chars, values, setValues, onGenerate
       <LevelPicker cfg={cfg} values={values} setValues={setValues} editTier={editTier} />
       <div className="space-y-2">
         <Label htmlFor="random-extra">Prompt bổ sung</Label>
-        <Textarea
+        <PromptBox
           id="random-extra"
           value={String(values.extra ?? '')}
-          onChange={(e) => setValues({ ...values, extra: e.target.value })}
+          onChange={(t) => setValues({ ...values, extra: t })}
+          settled={settled}
           placeholder="Tuỳ chọn, tiếng Anh. Thêm vào mọi ảnh, vd: rain, red umbrella, holding a sword"
+          text="dark:bg-input/30 border-input block w-full rounded-lg border px-2.5 py-2 text-base md:text-sm"
+          box="placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 min-h-16 outline-none focus-visible:ring-3 [field-sizing:content]"
+          note="pt-1"
+          dupHint={char === ANY ? 'Cụm chất lượng, nét vẽ hoặc mức hở đã có.' : `${char}, cụm chất lượng hoặc mức hở đã có.`}
         />
       </div>
       <div className="flex flex-wrap items-center gap-3">

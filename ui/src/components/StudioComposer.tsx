@@ -48,7 +48,7 @@ import {
   type Graph,
   type Values,
 } from '@/lib/graph'
-import { dropDups, markTags, promptsOf, stripFace, tagSet } from '@/lib/prompt'
+import { promptsOf, tagSet } from '@/lib/prompt'
 import { randomState } from '@/lib/random'
 import { levelLabel } from '@/lib/reveal'
 
@@ -140,15 +140,6 @@ export function StudioComposer({ cfg, values, setValues, onGenerate, chars, onMa
   const sceneText = sceneB ? (builderState(cfg.builders, sceneB, values).extra ?? '') : String(values.scene)
   const setScene = (t: string) => setValues(sceneB ? withExtra(cfg, sceneB, values, t) : { ...values, scene: t })
   const settled = tagSet(promptsOf(graphOf(sceneB ? withExtra(cfg, sceneB, values, '') : { ...values, scene: '' })).positive[0]?.text ?? '')
-  const marks = markTags(sceneText, settled)
-  const dups = marks.filter((m) => m.dup).length
-  const faces = marks.filter((m) => m.face).length
-  // a change with Hoàn tác in its toast
-  const rewrite = (next: string, msg: string) => {
-    const before = sceneText
-    setScene(next)
-    toast.success(msg, { action: { label: 'Hoàn tác', onClick: () => setScene(before) } })
-  }
 
   const runLabel = count > 1 ? `Tạo ${count} ảnh` : 'Tạo ảnh'
   const run = () => (setReview(false), generate())
@@ -158,38 +149,7 @@ export function StudioComposer({ cfg, values, setValues, onGenerate, chars, onMa
       <Composer
         value={sceneText}
         onChange={setScene}
-        marks={marks}
-        note={
-          (dups > 0 || faces > 0) && (
-            <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-1 text-xs">
-              {dups > 0 && (
-                <span className="flex items-center gap-1.5" title="Nhân vật, bộ đồ, gợi ý cảnh, style hoặc chính ô này đã có. Khi gửi đi chỉ giữ một lần.">
-                  <span className="rounded-sm bg-amber-400/25 px-1 text-amber-200">{dups} từ trùng</span> với cài đặt
-                  <button
-                    className="text-foreground underline-offset-2 hover:underline"
-                    onClick={() => rewrite(dropDups(sceneText, settled), `Đã bỏ ${dups} từ trùng`)}
-                  >
-                    Bỏ trùng
-                  </button>
-                </span>
-              )}
-              {faces > 0 && (
-                <span className="flex items-center gap-1.5" title="Tóc, mắt, mặt, da, tuổi: prompt chép trên mạng hay có, sẽ đè lên nhân vật đang chọn">
-                  <span className="underline decoration-sky-400 decoration-dotted decoration-2 underline-offset-4">{faces} từ về khuôn mặt</span>
-                  <button
-                    className="text-foreground underline-offset-2 hover:underline"
-                    onClick={() => {
-                      const r = stripFace(sceneText)
-                      rewrite(r.text, `Đã lọc: ${r.removed.join(', ')}`)
-                    }}
-                  >
-                    Lọc mặt
-                  </button>
-                </span>
-              )}
-            </div>
-          )
-        }
+        settled={settled}
         placeholder="Mô tả cảnh, tư thế, ánh sáng bằng tiếng Anh. Vd: sitting on a rock by a waterfall, looking back over shoulder, moonlight"
       >
         <Chip

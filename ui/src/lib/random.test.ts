@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { buildPrompt, type AppConfig } from './graph'
-import { randomForm } from './random'
+import { promptsOf } from './prompt'
+import { fixedForm, randomForm } from './random'
 
 const cfg: AppConfig = JSON.parse(readFileSync(new URL('../../../app.json', import.meta.url), 'utf8'))
 // deterministic rng
@@ -55,4 +56,14 @@ test('girl count: picked or random per image, more than one never in a portrait 
     expect(f.size).not.toBe('portrait')
     expect(String(f.random_caption)).toMatch(/^[23] cô/)
   }
+})
+
+test('the fixed part of a random form has the template and pinned style but nothing drawn', () => {
+  const v = fixedForm(cfg, { level: 33, extra: 'red umbrella' })
+  const text = promptsOf(buildPrompt(cfg, v)).positive[0].text
+  expect(text).toContain('masterpiece')
+  expect(text).toContain('2.5d cg')
+  expect(text).not.toContain('red umbrella')
+  expect(v.scene).toBe('')
+  expect(v.level).toBe(33)
 })

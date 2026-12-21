@@ -101,3 +101,20 @@ export function randomForm(cfg: AppConfig, user: Values, rng: Rng = Math.random)
     random_caption: caption.filter(Boolean).join(' · '),
   }
 }
+
+/**
+ * What every random form holds whatever is drawn: the template, the pinned picks, the user's reveal settings and a
+ * fixed head count. Its prompt is what the Prompt bổ sung box is checked against for repeats.
+ */
+export function fixedForm(cfg: AppConfig, user: Values): Values {
+  let v: Values = defaults(cfg)
+  for (const b of ['character', 'outfit', 'scene']) if (cfg.builders[b]) v = applyBuilder(cfg.builders, b, v, { ...PIN[b] })
+  return {
+    ...v,
+    level: user.level ?? v.level,
+    reveal_gain: user.reveal_gain ?? v.reveal_gain,
+    'toggle.reveal': user['toggle.reveal'] ?? v['toggle.reveal'],
+    ...(user.girls != null && user.girls !== ANY_GIRLS ? { girls: user.girls } : {}),
+    step: 'random',
+  }
+}
