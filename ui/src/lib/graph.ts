@@ -1,7 +1,7 @@
 import type { Character } from './comfy'
 import { guardGraph, revealOf, withoutMinorWords, type RevealConfig } from './reveal'
 import { flattenPrompts } from './prompt'
-import { toUpscale, toVariation } from './transform'
+import { matchHiresColors, toUpscale, toVariation } from './transform'
 export type Link = [string, number]
 export type Graph = Record<string, { class_type: string; inputs: Record<string, unknown> }>
 export type Values = Record<string, string | number | boolean>
@@ -305,6 +305,7 @@ export function buildPrompt(cfg: AppConfig, values: Values): Graph {
   const style = (cfg.workflow['94']?.inputs.value as string | undefined) || undefined
   if (values.up_image) toUpscale(g, values, style)
   else if (values.var_image) toVariation(g, values, style)
+  matchHiresColors(g)
   revealOf(cfg).applyTo(g, values)
   // filled in here, not by ComfyUI's string nodes, so a tag picked twice (template, character, outfit) goes once
   flattenPrompts(g)

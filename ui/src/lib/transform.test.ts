@@ -35,3 +35,17 @@ test('vary on an outside image: user text + style tags, no scene prompt (1girl) 
   expect(vary({})['63'].inputs.text).toBe(buildPrompt(cfg, defaults(cfg))['63'].inputs.text)
   expect(vary({})['103']).toBeUndefined()
 })
+
+test('hires colour match: the hires image is matched to the image it started from, before face fix and save', () => {
+  const g = buildPrompt(cfg, { ...defaults(cfg), 'toggle.hires': true, 'toggle.face': true })
+  expect(g['141'].inputs).toMatchObject({ image_target: ['10', 0], image_ref: ['140', 0], method: 'reinhard_lab' })
+  expect(g['140'].inputs.samples).toEqual(['7', 0])
+  expect(g['12'].inputs.image).toEqual(['141', 0])
+  expect(buildPrompt(cfg, { ...defaults(cfg), 'toggle.hires': true, 'toggle.face': false })['13'].inputs.images).toEqual(['141', 0])
+  // finishing a draft: matched to the draft
+  expect(buildPrompt(cfg, { ...defaults(cfg), draft_image: 'd.png' })['140'].inputs.samples).toEqual(['32', 0])
+  // no hires pass, no match
+  const off = buildPrompt(cfg, { ...defaults(cfg), 'toggle.hires': false })
+  expect(off['141']).toBeUndefined()
+  expect(off['140']).toBeUndefined()
+})

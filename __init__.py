@@ -7,6 +7,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -81,6 +82,7 @@ Rules:
 - No camera or shot tags (close-up, wide shot, cowboy shot, angle).
 - Keep English tags already in the input as they are. Do not add things that were not asked for.
 - Write exactly what the description asks for, suggestive poses and expressions included; do not tone it down.
+- Never restraints or bondage during sex, torture, coercion or fear; write a consensual version instead.
 
 Examples:
 Input: nàng ngồi trên tảng đá cạnh thác nước, ngoái đầu nhìn lại, ánh trăng
@@ -100,6 +102,7 @@ Rules:
 - Skin is fair or light; never tan, dark, pale white or glossy skin.
 - Write exactly what the description asks for, including revealing or sheer clothes, nudity, suggestive poses and expressions; do not tone it down, cover it up or add clothes it did not ask for. When it says nothing about that, keep the clothes ordinary.
 - Everyone is an adult woman; never describe anyone as young, a child or a teen.
+- Sexual content is consensual only: never restraints or bondage during sex, torture, rape, coercion or fear; write a consensual version instead.
 - No quality or style tags (masterpiece, best quality, anime style); those are added elsewhere.
 
 Examples:
@@ -126,7 +129,18 @@ def _write_tags(text, full=False):
     prompt = tok.apply_chat_template([{"role": "user", "content": (LLM_FULL if full else LLM_INSTR) + text}], add_generation_prompt=True, tokenize=False)
     out = generate(_llm["model"], tok, prompt, max_tokens=240, sampler=make_sampler(temp=0.7 if full else 0.6, top_p=0.95, top_k=20))
     line = next((s.strip() for s in out.splitlines() if s.strip()), "")
-    return line.removeprefix("Output:").strip().rstrip(".")
+    return _consensual(line.removeprefix("Output:").strip().rstrip("."))
+
+
+_SEXUAL = re.compile(r"\b(nude|naked|topless|bottomless|nipples?|sex|lesbian|kiss\w*|fingering|undress\w*|half-nude|half-naked)\b", re.I)
+_COERCED = re.compile(r"\b(bound|tied|restrain\w*|bondage|rope\w*|shackl\w*|handcuff\w*|chain\w*|gag\w*|tortur\w*|rape\w*|forc\w*|coerc\w*|non-?consensual|tear\w*|cry\w*|sob\w*|plead\w*|fear\w*|scared|terrified|struggl\w*|oppressive)\b", re.I)
+
+
+def _consensual(tags):
+    """The model doesn't always keep the consent rule: with nudity or sex in the tags, restraint and distress tags go."""
+    if not _SEXUAL.search(tags):
+        return tags
+    return ", ".join(t for t in (x.strip() for x in tags.split(",")) if t and not _COERCED.search(t))
 
 
 @routes.post("/xianxia/tags")

@@ -88,3 +88,21 @@ export function toVariation(g: Graph, v: Values, style = STYLE_PROMPT) {
     outsideFace(g)
   }
 }
+
+/**
+ * Hires (node 9) redraws the base image at denoise ~0.4. Some checkpoints (Unholy Desire Mix, AWF blend) drift to a
+ * yellow-green cast in that pass whatever the prompt, LoRA, sampler or scale (measured 2026-12-22: blue 51 → 21). Like
+ * A1111's img2img colour correction, the hires image is matched (LAB mean / spread) to the image it started from: the
+ * base pass, or the draft being finished. Detail from hires stays; only the colour balance is pulled back.
+ */
+export function matchHiresColors(g: Graph) {
+  const up = g['8']
+  const decode = g['10']
+  if (!up || !g['9'] || !decode || (decode.inputs.samples as Link)[0] !== '9') return
+  g['140'] = { class_type: 'VAEDecode', inputs: { samples: up.inputs.samples, vae: decode.inputs.vae } }
+  rewire(g, ['10', 0], ['141', 0])
+  g['141'] = {
+    class_type: 'ColorTransfer',
+    inputs: { image_target: ['10', 0], image_ref: ['140', 0], method: 'reinhard_lab', source_stats: 'per_frame', strength: 1 },
+  }
+}

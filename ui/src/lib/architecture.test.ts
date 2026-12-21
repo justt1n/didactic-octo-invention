@@ -29,6 +29,7 @@ const ranges = (ids: string[]) => {
 
 // Graphs that add nodes in code (lib/transform.ts), with every optional part on
 const TRANSFORMS: { name: string; values: Values }[] = [
+  { name: 'Hires colour match · matchHiresColors', values: {} },
   { name: 'Variation · toVariation', values: { var_image: 'x.png', var_w: 832, var_h: 1216, var_strength: 0.6, outside: true } },
   { name: 'Upscale · toUpscale', values: { up_image: 'x.png', up_model: 'm.pth', up_w: 2048, up_h: 3072, up_redraw: 0.3, up_ctx: true } },
 ]
