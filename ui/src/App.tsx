@@ -134,7 +134,7 @@ function readUi(): Ui {
 // defaults the stored form was saved against: a field still equal to its old default was never
 // edited, so it follows app.json changes instead of pinning a stale value (e.g. the reveal tiers)
 const DEFAULTS_KEY = 'xianxia.form.defaults'
-// steps and CFG last used with each checkpoint (lib/graph.ts withModelPrefs); mirrored to userdata like every xianxia.* key
+// steps, CFG, sampler, scheduler last used with each checkpoint (lib/graph.ts withModelPrefs); mirrored to userdata like every xianxia.* key
 const MODEL_PREFS_KEY = 'xianxia.model.prefs'
 
 function restoreForm(cfg: AppConfig): Values {
@@ -420,7 +420,7 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
       } catch {
         /* unreadable: start over */
       }
-      const [next, nextPrefs] = withModelPrefs(prev, typeof v === 'function' ? v(prev) : v, prefs)
+      const [next, nextPrefs] = withModelPrefs(prev, typeof v === 'function' ? v(prev) : v, prefs, cfg.model_presets)
       try {
         if (nextPrefs !== prefs) localStorage.setItem(MODEL_PREFS_KEY, JSON.stringify(nextPrefs))
         localStorage.setItem(FORM_KEY, JSON.stringify(next))

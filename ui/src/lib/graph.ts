@@ -77,6 +77,8 @@ export type AppConfig = {
   steps: Record<StepId, { label: string; candidates?: number; values: Values; toggles: Record<string, boolean> }>
   builders: Record<string, Builder>
   workflow: Graph
+  /** shipped per-model settings: a model never tuned here gets `values` when its file name contains a `match` word */
+  model_presets?: { match: string[]; values: Values }[]
   /** Mô tả tự nhiên screen: Z-Image graph filled from its own fields; `locked` is always appended to the prompt */
   natural?: { workflow: Graph; fields: Field[]; locked: { target: string; text: string } }
 }
@@ -341,22 +343,23 @@ export function mergeStoredForm(cfg: AppConfig, stored: Values, prevDefaults: Va
   return { ...defaults(cfg), ...kept }
 }
 
-/** Steps and CFG last used with each checkpoint file: `{ "<model file>": { steps, cfg } }`. */
+/** Steps, CFG, sampler and scheduler last used with each checkpoint file: `{ "<model file>": { steps, cfg, … } }`. */
 export type ModelPrefs = Record<string, Values>
-const MODEL_PREF_KEYS = ['steps', 'cfg']
+const MODEL_PREF_KEYS = ['steps', 'cfg', 'sampler', 'scheduler']
 const prefsOf = (v: Values) => Object.fromEntries(MODEL_PREF_KEYS.filter((k) => k in v).map((k) => [k, v[k]]))
 
 /**
- * Per-model steps and CFG across a form change. Switching model files the old model's values and brings back the new
- * one's (kept as they are for a model never tuned); changing steps or CFG records them for the current model. A change
- * that sets the model and the values together (reusing an image's params) is taken as is.
+ * Per-model settings across a form change. Switching model files the old model's values and brings back the new one's;
+ * a model never tuned gets its `model_presets` entry, or keeps the current values. Changing one of them records it for
+ * the current model. A change that sets the model and the values together (reusing an image's params) is taken as is.
  */
-export function withModelPrefs(prev: Values, next: Values, prefs: ModelPrefs): [Values, ModelPrefs] {
+export function withModelPrefs(prev: Values, next: Values, prefs: ModelPrefs, presets: AppConfig['model_presets'] = []): [Values, ModelPrefs] {
   const touched = MODEL_PREF_KEYS.some((k) => next[k] !== prev[k])
   const model = String(next.model ?? '')
   if (next.model !== prev.model) {
     const filed = prev.model ? { ...prefs, [String(prev.model)]: prefsOf(prev) } : prefs
-    return [touched ? next : { ...next, ...prefs[model] }, filed]
+    const saved = prefs[model] ?? presets.find((p) => p.match.some((m) => model.toLowerCase().includes(m)))?.values
+    return [touched ? next : { ...next, ...saved }, filed]
   }
   return touched && model ? [next, { ...prefs, [model]: prefsOf(next) }] : [next, prefs]
 }

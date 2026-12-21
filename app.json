@@ -6,6 +6,20 @@
     "text": "multiple views, character sheet, reference sheet, turnaround, clone, split screen, collage",
     "base_target": "64.text"
   },
+  "model_presets": [
+    {
+      "_doc": "Unholy Desire Mix - Sinister Aesthetic (Illustrious), author's settings: steps 25-40, CFG 5-7, Euler a",
+      "match": [
+        "unholydesire"
+      ],
+      "values": {
+        "steps": 30,
+        "cfg": 6,
+        "sampler": "euler_ancestral",
+        "scheduler": "normal"
+      }
+    }
+  ],
   "reveal": {
     "tiers": [
       {
@@ -135,7 +149,7 @@
       "group": "model",
       "type": "select",
       "default": "dpmpp_2m",
-      "hint": "Chỉ áp khi tắt Tăng tốc (chế độ Tối đa); Tăng tốc dùng DDIM cố định",
+      "hint": "Chỉ áp khi tắt Tăng tốc (chế độ Tối đa); Tăng tốc dùng DDIM cố định; nhớ riêng cho từng model",
       "info": "Sampler là cách model khử nhiễu từng bước để thành ảnh. Mỗi loại cho cảm giác hơi khác: DPM++ 2M ổn định, loại SDE chi tiết hơn nhưng không lặp lại y hệt, Euler a mềm và bay bổng.",
       "options": [
         {
@@ -216,7 +230,7 @@
       "group": "model",
       "type": "select",
       "default": "karras",
-      "hint": "Chỉ áp khi tắt Tăng tốc (chế độ Tối đa)",
+      "hint": "Chỉ áp khi tắt Tăng tốc (chế độ Tối đa); nhớ riêng cho từng model",
       "info": "Scheduler quyết định mỗi bước khử bao nhiêu nhiễu (lịch trình). Karras khử mạnh lúc đầu, tinh chỉnh kỹ lúc cuối: hợp với DPM++. Ít khi cần đổi.",
       "options": [
         {

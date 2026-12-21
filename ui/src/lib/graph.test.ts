@@ -161,19 +161,25 @@ test('stored form follows new app.json defaults only where the user never edited
   expect([legacy.negative, legacy.scene, legacy.level]).toEqual([d.negative, 'MY SCENE', 60])
 })
 
-test('steps and CFG are remembered per model', () => {
+test('steps, CFG and sampler are remembered per model', () => {
   const a = { ...defaults(cfg), model: 'A.safetensors', steps: 30, cfg: 5 }
   // tune A, then switch to B (never tuned): values carry over, A's are filed
   let [v, prefs] = withModelPrefs(a, { ...a, cfg: 3 }, {})
   ;[v, prefs] = withModelPrefs(v, { ...v, model: 'B.safetensors' }, prefs)
-  expect([v.steps, v.cfg, prefs['A.safetensors']]).toEqual([30, 3, { steps: 30, cfg: 3 }])
+  expect([v.steps, v.cfg, prefs['A.safetensors']]).toMatchObject([30, 3, { steps: 30, cfg: 3 }])
   ;[v, prefs] = withModelPrefs(v, { ...v, steps: 16, cfg: 2.5 }, prefs)
   // back to A brings back A's, B's are kept for later
   ;[v, prefs] = withModelPrefs(v, { ...v, model: 'A.safetensors' }, prefs)
-  expect([v.steps, v.cfg, prefs['B.safetensors']]).toEqual([30, 3, { steps: 16, cfg: 2.5 }])
+  expect([v.steps, v.cfg, prefs['B.safetensors']]).toMatchObject([30, 3, { steps: 16, cfg: 2.5 }])
   // reusing an image (model + values together) keeps the image's values
   ;[v] = withModelPrefs(v, { ...v, model: 'B.safetensors', steps: 40, cfg: 6 }, prefs)
   expect([v.steps, v.cfg]).toEqual([40, 6])
+  // a model never tuned gets its shipped preset; a tuned one keeps the user's values
+  const presets = [{ match: ['unholydesire'], values: { steps: 30, cfg: 6, sampler: 'euler_ancestral' } }]
+  ;[v] = withModelPrefs(a, { ...a, model: 'UnholyDesireMix_V9.safetensors' }, {}, presets)
+  expect([v.steps, v.cfg, v.sampler]).toEqual([30, 6, 'euler_ancestral'])
+  ;[v] = withModelPrefs(a, { ...a, model: 'UnholyDesireMix_V9.safetensors' }, { 'UnholyDesireMix_V9.safetensors': { cfg: 7 } }, presets)
+  expect([v.steps, v.cfg]).toEqual([30, 7])
 })
 
 test('aspect follows the size option', () => {
