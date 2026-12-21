@@ -12,8 +12,8 @@
 />
 <!--
   Static mockup of the "direction A" revamp: image-first canvas, floating prompt dock, inspector on the right,
-  edit / upscale / vary as modes of the viewer. Images load from a local ComfyUI at 127.0.0.1:8188 (output
-  files xianxia_app_00040..00132); without it, tiles fall back to placeholders. Captions and metadata are fake.
+  edit / upscale / vary as modes of the viewer. Every tile reuses the two sample images in img/; ?ph shows
+  placeholders instead. Captions and metadata are fake.
 -->
 <style>
   /* ---------- themes ---------- */
@@ -516,10 +516,10 @@
 
 <script>
   // ---------- data (fake metadata over real local files) ----------
-  const COMFY = 'http://127.0.0.1:8188'
+  const SAMPLES = ['img/portrait.jpg', 'img/sky.jpg']
   const file = (n) => `xianxia_app_${String(n).padStart(5, '0')}_.png`
   const Q = new URLSearchParams(location.search)
-  const src = (n, full) => (Q.has('ph') ? 'data:,' : `${COMFY}/view?filename=${file(n)}&type=output${full ? '' : '&preview=webp;82'}`)
+  const src = (n) => (Q.has('ph') ? 'data:,' : SAMPLES[(n * 7) % 5 < 2 ? 1 : 0])
   const CHARS = [
     { name: 'Lam Nguyệt', n: 131, outfits: 3 },
     { name: 'Bạch Tuyết Y', n: 118, outfits: 1 },
