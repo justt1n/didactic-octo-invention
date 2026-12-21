@@ -1,3 +1,4 @@
+import { tagSet } from './prompt'
 import { applyBuilder, builderState, defaults, type AppConfig, type BuilderState, type Values } from './graph'
 
 /** Attribute rules for a fully random image; everything else in the builders is picked freely. */
@@ -24,6 +25,116 @@ const NO_EYE_CONTACT = 'looking at viewer, eye contact'
 /** the picked action is weighted up: outfit and reveal tags crowded it out (2 of 5 test images lost it at 1.0) */
 const ACTION_WEIGHT = 1.2
 
+/** `builder.attr.id1,id2` → the option keys it names */
+const keysOf = (s: string) => {
+  const [b, a, list] = s.split('.')
+  return list.split(',').map((id) => `${b}.${a}.${id}`)
+}
+const INDOOR = 'scene.place.palace,bedchamber,teahouse,library,cave,bath'
+const DRY = 'scene.place.peak,palace,bedchamber,bamboo,peach,sect,cave,battle,market,teahouse,snow,desert,heaven,garden,library'
+const HANDS_BUSY =
+  'scene.action.guqin,flute,wine,tea,sword,spell,read,paint,mirror,undress,umbrella,flowers,koi,skylantern,comb,embroider,herbs,alchemy,fan,water,letter,cat,go'
+/**
+ * Picks that make no sense together: any option on the left with any on the right. Body shape pairs are left out
+ * on purpose (slender + large breasts is a taste, not a mistake).
+ */
+const CLASH: [string, string][] = [
+  // sky and light
+  ['scene.time.day,golden,dawn', 'scene.light.moon'],
+  ['scene.time.day,dawn', 'scene.weather.fireflies'],
+  ['scene.time.day', 'scene.light.candle,lantern'],
+  ['scene.time.day', 'scene.action.skylantern'],
+  ['scene.time.stars', 'scene.weather.rain,snow,clouds'],
+  ['scene.time.stars', 'scene.action.umbrella'],
+  ['scene.place.desert', 'scene.weather.snow,rain,fireflies'],
+  [INDOOR, 'scene.weather.rain,snow,leaves,wind,clouds'],
+  [INDOOR, 'scene.time.stars'],
+  [INDOOR, 'scene.action.umbrella,skylantern,flysword,koi,water,bathe_feet,flowers,herbs'],
+  // water
+  [DRY, 'scene.action.koi,water,bathe_feet'],
+  [DRY, 'scene.pose.bathing'],
+  ['scene.place.peak,bamboo,peach,waterfall,desert,snow,hotspring,lotus,boat', 'scene.pose.leaning'],
+  // battlefield
+  ['scene.place.battle', 'scene.action.tea,embroider,go,doze,comb,mirror,letter,paint,incense,koi,bathe_feet,cat'],
+  ['scene.place.battle', 'scene.mood.serene,romantic,sensual'],
+  ['scene.place.battle,market', 'outfit.type.bath,sleepwear'],
+  // eyes
+  ['scene.gaze.closed', 'scene.action.read,paint,embroider,letter,go,mirror,butterfly,koi,alchemy'],
+  ['scene.gaze.closed', 'character.expression.wink'],
+  ['character.expression.closed', 'scene.gaze.viewer,away,distance,down,up,side,task,dreamy'],
+  ['scene.gaze.task', 'scene.action.stroll,wind,doze,beckon,flysword'],
+  ['scene.action.doze', 'scene.gaze.viewer,distance,up,task'],
+  ['scene.action.mirror', 'scene.gaze.viewer,distance,up'],
+  ['scene.action.beckon', 'scene.gaze.away,distance,down,side,closed'],
+  ['character.vibe.shy', 'scene.gaze.viewer'],
+  ['character.vibe.proud', 'scene.gaze.up'],
+  // mood
+  ['character.vibe.fierce,demonic', 'scene.mood.serene,romantic'],
+  ['character.vibe.gentle,serene,shy,playful', 'scene.mood.dark'],
+  ['character.expression.tearful', 'character.vibe.playful,seductive,heroic,proud'],
+  ['character.expression.smile,tongue,wink', 'character.vibe.melancholy,fierce,cold'],
+  ['scene.mood.sad', 'character.expression.smile,tongue,wink'],
+  ['scene.mood.sad', 'character.vibe.playful'],
+  // framing: the action or pose falls out of the frame, or is too small to read
+  ['scene.shot.closeup,upper', 'scene.action.bathe_feet,stroll,flysword'],
+  ['scene.shot.closeup,upper', 'scene.pose.crossed,hug_knees,kneeling'],
+  ['scene.shot.wide', 'scene.action.embroider,letter'],
+  // two hands, one held thing
+  ['outfit.accessories.fan,sword,flute,umbrella,lantern,wine', HANDS_BUSY],
+  ['outfit.accessories.veil', 'character.expression.smile,lip_bite,parted,pout,smirk,tongue'],
+  ['outfit.accessories.veil', 'scene.action.wine,tea,flute'],
+  // outfit
+  ['outfit.type.bodysuit,armor,assassin', 'outfit.length.floor,ankle,knee,short,mini,asym,train'],
+  ['outfit.type.ruqun,tang,ming,palace,bridal,fairy', 'outfit.length.short,mini,hotpants,knee'],
+  ['outfit.type.bridal', 'outfit.color.white,blue,jade,black,purple,pink,teal,lavender,orange,silver,navy,gradient,multi'],
+  ['outfit.type.assassin', 'outfit.color.white,pink,gold,orange,lavender,multi'],
+  ['outfit.material.leather,metal,latex', 'outfit.type.fairy,spirit,bath,sleepwear,bridal'],
+  ['outfit.neckline.high', 'outfit.reveal.cleavage,cutout'],
+  ['outfit.reveal.barefoot', 'outfit.footwear.embroidered,boots,thigh_boots,heels,sandals'],
+  ['character.hairlen.short', 'character.hairstyle.braid,ponytail,twintails,sidelock'],
+]
+/** option key → the option keys it clashes with, both ways */
+export const CLASHES = new Map<string, Set<string>>()
+for (const [l, r] of CLASH)
+  for (const x of keysOf(l))
+    for (const y of keysOf(r)) {
+      CLASHES.set(x, (CLASHES.get(x) ?? new Set()).add(y))
+      CLASHES.set(y, (CLASHES.get(y) ?? new Set()).add(x))
+    }
+const clashes = (k: string, taken: Set<string>) => [...(CLASHES.get(k) ?? [])].some((x) => taken.has(x))
+
+/**
+ * Option keys a form holds: its picks, and options typed into a builder's free text (an option counts when its
+ * first tag is there: "night" is Ban đêm, "looking down" is Nhìn xuống).
+ */
+export function picksOf(cfg: AppConfig, v: Values): Set<string> {
+  const out = new Set<string>()
+  for (const [b, bd] of Object.entries(cfg.builders)) {
+    const st = builderState(cfg.builders, b, v)
+    const typed = tagSet(st.extra ?? '')
+    for (const a of bd.attrs) {
+      const picked = (st[a.id] ?? '').split(',')
+      for (const o of a.options) if (picked.includes(o.id) || typed.has(o.tags.split(',')[0].trim().toLowerCase())) out.add(`${b}.${a.id}.${o.id}`)
+    }
+  }
+  return out
+}
+
+/** Clashing pairs in a form, picked or typed, as labels ("Ban ngày ↔ Ánh trăng"). */
+export function clashesOf(cfg: AppConfig, v: Values): string[] {
+  const picks = [...picksOf(cfg, v)]
+  const label = (k: string) => {
+    const [b, a, id] = k.split('.')
+    return cfg.builders[b].attrs.find((x) => x.id === a)?.options.find((o) => o.id === id)?.label ?? id
+  }
+  return picks.flatMap((x, i) =>
+    picks
+      .slice(i + 1)
+      .filter((y) => CLASHES.get(x)?.has(y))
+      .map((y) => `${label(x)} ↔ ${label(y)}`),
+  )
+}
+
 /** hires scale of random images; reuse puts the studio's own default back (graph.ts reuseForm) */
 export const RANDOM_HIRES = 1.3
 
@@ -36,12 +147,23 @@ const CAPTION = ['scene.action', 'scene.gaze', 'scene.place']
 /** `girls` value the Ngẫu nhiên tab sends for "any count" (field `girls` options otherwise). */
 export const ANY_GIRLS = 'random'
 
-/** Random picks for one builder under the rules above; labels of CAPTION attributes go into `caption`. */
-export function randomState(cfg: AppConfig, b: string, rng: Rng = Math.random, caption: string[] = []): BuilderState {
+/**
+ * Random picks for one builder under the rules above; labels of CAPTION attributes go into `caption`. Options that
+ * clash with `taken` (option keys already in the image) are never picked; the picks are added to it. `only`: draw just
+ * these attributes (SKIP then does not apply).
+ */
+export function randomState(
+  cfg: AppConfig,
+  b: string,
+  rng: Rng = Math.random,
+  caption: string[] = [],
+  taken = new Set<string>(),
+  only?: string[],
+): BuilderState {
   const st: BuilderState = {}
   for (const a of cfg.builders[b].attrs) {
     const key = `${b}.${a.id}`
-    if (SKIP[b]?.includes(a.id)) continue
+    if (only ? !only.includes(a.id) : SKIP[b]?.includes(a.id)) continue
     const pinned = PIN[b]?.[a.id]
     if (pinned && a.options.some((o) => o.id === pinned)) {
       st[a.id] = pinned
@@ -50,10 +172,13 @@ export function randomState(cfg: AppConfig, b: string, rng: Rng = Math.random, c
     if (rng() > (KEEP[key] ?? (a.pro ? PRO_KEEP : 1))) continue
     const fav = FAVOR[key]
     const favored = fav && a.options.some((o) => o.id === fav[0]) ? rng() < fav[1] : undefined
-    const opts = a.options.filter((o) => !NEVER[key]?.includes(o.id) && (favored === undefined || (o.id === fav[0]) === favored))
+    const opts = a.options.filter(
+      (o) => !NEVER[key]?.includes(o.id) && (favored === undefined || (o.id === fav[0]) === favored) && !clashes(`${key}.${o.id}`, taken),
+    )
     if (!opts.length) continue
     const n = a.multi ? 1 + Math.floor(rng() * 2) : 1
     const ids = [...new Set(Array.from({ length: n }, () => pick(opts, rng).id))]
+    ids.forEach((id) => taken.add(`${key}.${id}`))
     st[a.id] = ids.join(',')
     if (CAPTION.includes(key)) caption[CAPTION.indexOf(key)] = a.options.find((o) => o.id === ids[0])?.label ?? ''
   }
@@ -69,8 +194,10 @@ export function randomState(cfg: AppConfig, b: string, rng: Rng = Math.random, c
 export function randomForm(cfg: AppConfig, user: Values, rng: Rng = Math.random): Values {
   let v: Values = defaults(cfg)
   const caption: string[] = []
-  for (const b of ['character', 'outfit', 'scene']) if (cfg.builders[b]) v = applyBuilder(cfg.builders, b, v, randomState(cfg, b, rng, caption))
   const extra = String(user.extra ?? '').trim()
+  // what the extra text already says counts as taken: "rain" keeps a starry sky out
+  const taken = picksOf(cfg, { 'b.scene.extra': extra })
+  for (const b of ['character', 'outfit', 'scene']) if (cfg.builders[b]) v = applyBuilder(cfg.builders, b, v, randomState(cfg, b, rng, caption, taken))
   // an extra prompt asking for eye contact wins over the picked gaze
   const candid = v['b.scene.gaze'] !== 'viewer' && !/looking at viewer|eye contact/i.test(extra)
   const action = cfg.builders.scene?.attrs.find((a) => a.id === 'action')?.options.find((o) => o.id === v['b.scene.action'])?.tags
@@ -123,28 +250,20 @@ export function fixedForm(cfg: AppConfig, user: Values): Values {
 const DIVERSE: Record<string, string[]> = { scene: ['shot', 'pose', 'action', 'gaze', 'light', 'time'], character: ['expression'] }
 
 /**
- * The form with camera, pose or action, gaze, light, time and expression drawn again (rules of randomState).
- * Hand-typed tags of those attributes are dropped from the free text so they don't fight the draw;
- * tags no option knows ("hand on railing") stay. A pose and an action fight (lying + sword dance): one of the two.
+ * The form with camera, pose or action, gaze, light, time and expression drawn again (rules of randomState, none
+ * clashing with what stays). Hand-typed tags of those attributes are dropped from the free text so they don't fight
+ * the draw; tags no option knows ("hand on railing") stay. A pose and an action fight (lying + sword dance): one of the two.
  */
 export function diversify(cfg: AppConfig, values: Values, rng: Rng = Math.random): Values {
   let v = values
   for (const [b, ids] of Object.entries(DIVERSE)) {
     const bd = cfg.builders[b]
     if (!bd) continue
-    const attrs = bd.attrs.filter((a) => ids.includes(a.id))
-    const known = new Set(attrs.flatMap((a) => a.options.flatMap((o) => o.tags.split(',').map((t) => t.trim().toLowerCase()))))
-    const drawn = randomState(cfg, b, rng)
-    const poses = attrs.find((a) => a.id === 'pose')?.options ?? []
-    if (poses.length && rng() < 0.5) {
-      delete drawn.action
-      drawn.pose = pick(poses, rng).id
-    }
+    const known = new Set(
+      bd.attrs.filter((a) => ids.includes(a.id)).flatMap((a) => a.options.flatMap((o) => o.tags.split(',').map((t) => t.trim().toLowerCase()))),
+    )
     const st = builderState(cfg.builders, b, v)
-    for (const a of ids) {
-      delete st[a]
-      if (drawn[a]) st[a] = drawn[a]
-    }
+    for (const a of ids) delete st[a]
     if (st.extra)
       st.extra = st.extra
         .split(',')
@@ -153,6 +272,21 @@ export function diversify(cfg: AppConfig, values: Values, rng: Rng = Math.random
         .join(', ')
     v = applyBuilder(cfg.builders, b, v, st)
   }
+  const taken = picksOf(cfg, v)
+  const skip = rng() < 0.5 ? 'action' : 'pose'
+  for (const [b, ids] of Object.entries(DIVERSE))
+    if (cfg.builders[b])
+      v = applyBuilder(cfg.builders, b, v, {
+        ...builderState(cfg.builders, b, v),
+        ...randomState(
+          cfg,
+          b,
+          rng,
+          [],
+          taken,
+          ids.filter((a) => a !== skip),
+        ),
+      })
   const action = cfg.builders.scene?.attrs.find((a) => a.id === 'action')?.options.find((o) => o.id === v['b.scene.action'])?.tags
   if (action) v.scene = String(v.scene).replace(action, `(${action}:${ACTION_WEIGHT})`)
   // same as randomForm: a gaze away from the camera must not get "looking at viewer" back from the face fix

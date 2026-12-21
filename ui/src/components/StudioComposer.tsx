@@ -49,7 +49,7 @@ import {
   type Values,
 } from '@/lib/graph'
 import { promptsOf, tagSet } from '@/lib/prompt'
-import { diversify, randomState } from '@/lib/random'
+import { clashesOf, diversify, randomState } from '@/lib/random'
 import { levelLabel } from '@/lib/reveal'
 
 // presets used to live in this browser's localStorage; moved once to user/default/ on first load
@@ -142,6 +142,8 @@ export function StudioComposer({ cfg, values, setValues, onGenerate, chars, onMa
   const setScene = (t: string) => setValues(sceneB ? withExtra(cfg, sceneB, values, t) : { ...values, scene: t })
   const settled = tagSet(promptsOf(graphOf(sceneB ? withExtra(cfg, sceneB, values, '') : { ...values, scene: '' })).positive[0]?.text ?? '')
 
+  // semi-random redraws its attributes anyway, so only what stays can clash
+  const clash = clashesOf(cfg, values.diverse ? diversify(cfg, values, () => 0.99) : values)
   const runLabel = count > 1 ? `Tạo ${count} ảnh` : 'Tạo ảnh'
   const run = () => (setReview(false), generate())
 
@@ -311,6 +313,11 @@ export function StudioComposer({ cfg, values, setValues, onGenerate, chars, onMa
         </Chip>
 
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+          {clash.length > 0 && (
+            <span className="max-w-72 truncate text-xs text-amber-300" title={`Đi chung dễ ra ảnh vô lý:\n${clash.join('\n')}`}>
+              Mâu thuẫn: {clash.join(' · ')}
+            </span>
+          )}
           <RunButton label={runLabel} icon={<Sparkles />} onClick={() => (askFirst ? setReview(true) : generate())} />
         </div>
       </Composer>

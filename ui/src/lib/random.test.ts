@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { buildPrompt, defaults, type AppConfig } from './graph'
 import { promptsOf } from './prompt'
-import { diversify, fixedForm, randomForm } from './random'
+import { CLASHES, clashesOf, diversify, fixedForm, randomForm } from './random'
 
 const cfg: AppConfig = JSON.parse(readFileSync(new URL('../../../app.json', import.meta.url), 'utf8'))
 // deterministic rng
@@ -79,4 +79,17 @@ test('diversify redraws camera, pose/action, light and expression, keeps the res
     expect(String(f.negative).split('eye contact').length).toBeLessThanOrEqual(2)
   }
   expect(new Set(forms.map((f) => f.scene)).size).toBeGreaterThan(30)
+})
+
+test('every clash names a real option', () => {
+  const real = new Set(Object.entries(cfg.builders).flatMap(([b, bd]) => bd.attrs.flatMap((a) => a.options.map((o) => `${b}.${a.id}.${o.id}`))))
+  expect([...CLASHES.keys()].filter((k) => !real.has(k))).toEqual([])
+})
+
+test('random and semi-random images hold no clashing pair; typed text counts', () => {
+  for (let i = 0; i < 300; i++) expect(clashesOf(cfg, randomForm(cfg, {}, seeded(i + 1)))).toEqual([])
+  for (let i = 0; i < 300; i++) expect(clashesOf(cfg, diversify(cfg, defaults(cfg), seeded(i + 1)))).toEqual([])
+  const rainy = Array.from({ length: 100 }, (_, i) => randomForm(cfg, { extra: 'rain' }, seeded(i + 1)))
+  expect(rainy.filter((f) => f['b.scene.time'] === 'stars')).toEqual([])
+  expect(clashesOf(cfg, { ...defaults(cfg), 'b.scene.time': 'day', 'b.scene.extra': 'moonlight' })).toEqual(['Ban ngày ↔ Ánh trăng'])
 })
