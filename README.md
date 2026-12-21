@@ -25,7 +25,7 @@ của ComfyUI và Impact-Pack.
 
 ```bash
 cd ComfyUI/custom_nodes
-git clone <url-repo> xianxia_app
+git clone https://github.com/justt1n/didactic-octo-invention.git xianxia_app
 cd .. && python main.py
 ```
 
