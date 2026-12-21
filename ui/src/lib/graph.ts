@@ -31,8 +31,19 @@ export type Field = {
   /** slider plus a number box that may go past min/max */
   free?: boolean
   targets?: string[]
-  /** `negative`: added to the negative prompt while the option is picked (1 girl: no "multiple girls") */
-  options?: { value: string; label: string; set: Record<string, unknown>; negative?: string }[]
+  /**
+   * `negative`: added to the negative prompt while the option is picked (1 girl: no "multiple girls").
+   * `match`: words of the model file name that pick the option when the field is "auto" (field quality).
+   */
+  options?: { value: string; label: string; set: Record<string, unknown>; negative?: string; match?: string[] }[]
+}
+
+/** The option a select field sends; "auto" takes the one whose `match` words are in the model file name (none: the template's own). */
+export function optionOf(f: Field, values: Values) {
+  const v = values[f.id] ?? f.default
+  if (v !== 'auto') return f.options?.find((o) => o.value === v)
+  const model = String(values.model ?? '').toLowerCase()
+  return f.options?.find((o) => o.match?.some((m) => model.includes(m)))
 }
 
 export type Toggle = {
@@ -241,14 +252,13 @@ export function buildPrompt(cfg: AppConfig, values: Values): Graph {
   const g: Graph = structuredClone(cfg.workflow)
   // finishing a draft feeds it into the hires pass: with hires off that pass is gone and its links dangle
   if (values.draft_image) values = { ...values, 'toggle.hires': true }
-  const negs = cfg.fields.flatMap((f) => f.options?.find((o) => o.value === (values[f.id] ?? f.default))?.negative ?? [])
+  const negs = cfg.fields.flatMap((f) => optionOf(f, values)?.negative ?? [])
   if (negs.length)
     values = { ...values, negative: [values.negative ?? cfg.fields.find((f) => f.id === 'negative')?.default, ...negs].filter(Boolean).join(', ') }
   for (const f of cfg.fields) {
     const v = values[f.id] ?? f.default
     if (f.type === 'select') {
-      const opt = f.options?.find((o) => o.value === v)
-      for (const [t, x] of Object.entries(opt?.set ?? {})) set(g, t, x)
+      for (const [t, x] of Object.entries(optionOf(f, values)?.set ?? {})) set(g, t, x)
     } else if (f.type === 'loras') {
       continue // applyModels
     } else if (f.type === 'textarea' || f.type === 'text' || f.type === 'file') {

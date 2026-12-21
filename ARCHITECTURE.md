@@ -16,7 +16,7 @@ flowchart LR
       build["buildPrompt · lib/graph.ts<br/>form → API graph<br/>guardGraph filters blocked words"]
     end
     routes["Server plugin · __init__.py<br/>loaded by ComfyUI at start<br/>GET /xianxia<br/>GET /xianxia/<br/>GET /xianxia/app.json<br/>GET /xianxia/minor_words.json<br/>POST /xianxia/reveal<br/>POST /xianxia/delete<br/>GET /xianxia/meta<br/>GET /xianxia/progress<br/>GET /xianxia/models"]
-    appjson[("app.json<br/>33 fields · 8 toggles · 3 modes<br/>60 nodes · 24 catalog items")]
+    appjson[("app.json<br/>34 fields · 8 toggles · 3 modes<br/>62 nodes · 24 catalog items")]
     minor[("config/minor_words.json<br/>blocked words (minors)")]
     scripts["scripts/<br/>setup.sh · run.sh · studio.zsh"]
   end
@@ -133,6 +133,8 @@ flowchart LR
     n64["64 · CLIPTextEncode<br/>Negative lượt đầu"]
     n67["67 · StringFormat<br/>Prompt đầy đủ (hires, sửa mặt)"]
     n120["120 · PrimitiveStringMultiline<br/>Số người (field girls)"]
+    n130["130 · PrimitiveString<br/>Tag chất lượng (field quality)"]
+    n131["131 · PrimitiveString<br/>Tag chất lượng ngắn, sửa mặt (field quality)"]
   end
   subgraph g2["toggle hires · Hires fix ×1.5"]
     n8["8 · LatentUpscaleBy<br/>field: Hires phóng to"]
@@ -214,9 +216,11 @@ flowchart LR
   n29 --> n25
   n28 --> n25
   n120 --> n25
+  n130 --> n25
   n23 --> n27
   n22 --> n27
   n26 --> n30
+  n131 --> n30
   n31 --> n32
   n22 --> n60
   n23 --> n61
@@ -275,7 +279,7 @@ flowchart LR
 | Group | Node ids |
 |---|---|
 | Model & sampling | 1, 6–7, 10, 13, 40 |
-| Prompt | 4–5, 20–23, 25–30, 47, 60–64, 67, 120 |
+| Prompt | 4–5, 20–23, 25–30, 47, 60–64, 67, 120, 130–131 |
 | toggle hires · Hires fix ×1.5 | 8–9 |
 | toggle face · Sửa mặt (FaceDetailer) | 11–12 |
 | toggle draft · Hoàn thiện từ ảnh nháp | 31–32 |

@@ -57,6 +57,62 @@
       "info": "Checkpoint là \"bộ não\" vẽ ảnh: quyết định nét vẽ, gương mặt, màu sắc và những gì vẽ được. Đổi model là đổi hẳn phong cách; cùng seed nhưng model khác sẽ ra người khác. Chỉ dùng được loại SDXL (file ~6–7 GB, .safetensors)."
     },
     {
+      "id": "quality",
+      "label": "Nhánh model",
+      "group": "model",
+      "type": "select",
+      "default": "auto",
+      "hint": "Tag chất lượng đầu prompt hợp với từng nhánh model. Tự nhận theo tên file; không nhận ra thì dùng bộ Illustrious",
+      "info": "Mỗi nhánh SDXL hiểu một kiểu tag chất lượng: Illustrious/NoobAI dùng \"newest, absurdres, very aesthetic\", Pony dùng \"score_9, score_8_up\", model SDXL 1.0 (Juggernaut, RealVis…) hợp với \"best quality, highly detailed\". Tên file có chữ illustrious/noob, pony, juggernaut/realvis/sdxl thì tự chọn đúng; còn lại chọn tay.",
+      "options": [
+        {
+          "value": "auto",
+          "label": "Tự nhận theo tên file",
+          "set": {}
+        },
+        {
+          "value": "illustrious",
+          "label": "Illustrious / NoobAI",
+          "match": [
+            "illustrious",
+            "noob",
+            "ilxl"
+          ],
+          "set": {
+            "130.value": "masterpiece, newest, absurdres, best quality, amazing quality, very aesthetic",
+            "131.value": "masterpiece, best quality"
+          }
+        },
+        {
+          "value": "pony",
+          "label": "Pony",
+          "match": [
+            "pony",
+            "pdxl"
+          ],
+          "set": {
+            "130.value": "score_9, score_8_up, score_7_up",
+            "131.value": "score_9, score_8_up"
+          },
+          "negative": "score_4, score_5, score_6"
+        },
+        {
+          "value": "sdxl",
+          "label": "SDXL 1.0 (Juggernaut, RealVis…)",
+          "match": [
+            "juggernaut",
+            "realvis",
+            "dreamshaper",
+            "sdxl"
+          ],
+          "set": {
+            "130.value": "masterpiece, best quality, highly detailed, sharp focus",
+            "131.value": "best quality, highly detailed"
+          }
+        }
+      ]
+    },
+    {
       "id": "vae",
       "label": "VAE",
       "group": "model",
@@ -799,7 +855,7 @@
       "hint": "Sửa mặt không ép nhìn vào ống kính",
       "on": {
         "set": {
-          "30.f_string": "masterpiece, best quality, semi-realistic, mature female, adult woman, detailed face, (beautiful detailed eyes:1.2), sharp focus, glossy eyes, eye reflection, catchlight, long eyelashes, eyeliner, glossy lips, {a}"
+          "30.f_string": "{b}, semi-realistic, mature female, adult woman, detailed face, (beautiful detailed eyes:1.2), sharp focus, glossy eyes, eye reflection, catchlight, long eyelashes, eyeliner, glossy lips, {a}"
         }
       },
       "off": {}
@@ -933,9 +989,13 @@
           "28",
           0
         ],
-        "f_string": "masterpiece, newest, absurdres, best quality, amazing quality, very aesthetic, semi-realistic, {c}, mature female, adult woman, {b}, {d}, {a}",
+        "f_string": "{e}, semi-realistic, {c}, mature female, adult woman, {b}, {d}, {a}",
         "values.c": [
           "120",
+          0
+        ],
+        "values.e": [
+          "130",
           0
         ]
       }
@@ -1155,7 +1215,11 @@
           "26",
           0
         ],
-        "f_string": "masterpiece, best quality, semi-realistic, mature female, adult woman, detailed face, (beautiful detailed eyes:1.2), sharp focus, glossy eyes, eye reflection, catchlight, long eyelashes, eyeliner, seductive gaze, looking at viewer, glossy lips, {a}"
+        "f_string": "{b}, semi-realistic, mature female, adult woman, detailed face, (beautiful detailed eyes:1.2), sharp focus, glossy eyes, eye reflection, catchlight, long eyelashes, eyeliner, seductive gaze, looking at viewer, glossy lips, {a}",
+        "values.b": [
+          "131",
+          0
+        ]
       }
     },
     "31": {
@@ -1491,6 +1555,24 @@
       },
       "_meta": {
         "title": "Số người (field girls)"
+      }
+    },
+    "130": {
+      "class_type": "PrimitiveString",
+      "inputs": {
+        "value": "masterpiece, newest, absurdres, best quality, amazing quality, very aesthetic"
+      },
+      "_meta": {
+        "title": "Tag chất lượng (field quality)"
+      }
+    },
+    "131": {
+      "class_type": "PrimitiveString",
+      "inputs": {
+        "value": "masterpiece, best quality"
+      },
+      "_meta": {
+        "title": "Tag chất lượng ngắn, sửa mặt (field quality)"
       }
     }
   },

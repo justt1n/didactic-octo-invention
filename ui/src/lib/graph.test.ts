@@ -338,3 +338,25 @@ test('blankForm empties every prompt and puts the default negative back, keeping
     .join(' | ')
   expect(pos).not.toMatch(/bare shoulders|collarbone/)
 })
+
+test('quality tags follow the model branch: auto by file name, Illustrious text unchanged for unknown names', () => {
+  const pos = (v: Record<string, unknown>) => promptsOf(buildPrompt(cfg, { ...defaults(cfg), ...v })).positive.map((u) => u.text)
+  const neg = (v: Record<string, unknown>) =>
+    promptsOf(buildPrompt(cfg, { ...defaults(cfg), ...v }))
+      .negative.map((u) => u.text)
+      .join(' | ')
+  const [main, face] = pos({})
+  expect(main).toContain('masterpiece, newest, absurdres, best quality, amazing quality, very aesthetic, semi-realistic')
+  expect(face).toMatch(/^masterpiece, best quality, semi-realistic/)
+  const pony = pos({ model: 'cyberRealisticPony_v14.safetensors' })
+  expect(pony[0]).toContain('score_9, score_8_up, score_7_up, semi-realistic')
+  expect(pony[0]).not.toContain('absurdres')
+  expect(pony[1]).toMatch(/^score_9, score_8_up, semi-realistic/)
+  // the negative's adult-word filter reads danbooru `_` as spaces (reveal.ts plain)
+  expect(neg({ model: 'cyberRealisticPony_v14.safetensors' })).toMatch(/score.4, score.5, score.6/)
+  expect(pos({ model: 'juggernautXL_v9.safetensors' })[0]).toContain('masterpiece, best quality, highly detailed, sharp focus, semi-realistic')
+  // picked by hand wins over the file name
+  expect(pos({ model: 'juggernautXL_v9.safetensors', quality: 'illustrious' })[0]).toContain('absurdres')
+  // candid face fix keeps the branch tags
+  expect(pos({ model: 'x_pony.safetensors', 'toggle.candid': true })[1]).toMatch(/^score_9, score_8_up/)
+})
