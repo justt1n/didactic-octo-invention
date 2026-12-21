@@ -18,9 +18,19 @@ type Props = {
   cfg: AppConfig
   reveal: { defaultTiers: RevealTier[]; edited: boolean; onTiers: (t: RevealTier[] | null) => void }
   defaults: { base: AppConfig; edited: boolean; onDefaults: (o: DefaultsOverride | null) => void }
+  layout: Layout
+  onLayout: (l: Layout) => void
 }
 
-export function SettingsPage({ settings, onSaved, cfg, reveal, defaults }: Props) {
+/** pro: icon rail + control panel + results; classic: the original sidebar + stacked pages */
+export type Layout = 'pro' | 'classic'
+
+const LAYOUTS: [Layout, string, string][] = [
+  ['pro', 'Pro', 'Cột điều khiển bên trái, kết quả bên phải'],
+  ['classic', 'Cổ điển', 'Giao diện gốc: menu chữ, mọi thứ xếp dọc một trang'],
+]
+
+export function SettingsPage({ settings, onSaved, cfg, reveal, defaults, layout, onLayout }: Props) {
   const [url, setUrl] = useState(settings.colabUrl)
   // settings load after a reload straight onto this page: take the stored URL, so "Lưu địa chỉ" cannot save an empty box over it
   const [loaded, setLoaded] = useState(settings.colabUrl)
@@ -59,6 +69,26 @@ export function SettingsPage({ settings, onSaved, cfg, reveal, defaults }: Props
       </header>
 
       <Disclaimer />
+
+      <section className="space-y-3 rounded-lg border p-4">
+        <Label>Giao diện</Label>
+        <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Giao diện">
+          {LAYOUTS.map(([id, name, hint]) => (
+            <button
+              key={id}
+              role="radio"
+              aria-checked={layout === id}
+              onClick={() => onLayout(id)}
+              className={`rounded-md border p-3 text-left text-sm transition outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                layout === id ? 'border-primary bg-primary/10' : 'hover:border-foreground/25'
+              }`}
+            >
+              <span className="block font-medium">{name}</span>
+              <span className="text-muted-foreground text-xs">{hint}</span>
+            </button>
+          ))}
+        </div>
+      </section>
 
       <section className="space-y-3 rounded-lg border p-4">
         <Label htmlFor="colab-url">Địa chỉ Colab</Label>

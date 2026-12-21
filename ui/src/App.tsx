@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { Brush, Dices, Images, Maximize, Shuffle, Settings2, Sparkles, UsersRound, Workflow } from 'lucide-react'
+import { Brush, Dices, Heart, ImageUp, Images, Maximize, PanelLeftClose, Shuffle, Settings2, Sparkles, UsersRound, Workflow } from 'lucide-react'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Toaster } from '@/components/ui/sonner'
 import { CharactersComposer } from '@/components/CharactersComposer'
@@ -9,7 +9,8 @@ import { ComfyPage } from '@/components/ComfyPage'
 import { EditPage, type EditSource } from '@/components/EditPage'
 import { randomVariation } from '@/components/FieldRenderer'
 import { RandomPage } from '@/components/RandomPage'
-import type { ImageSource } from '@/components/SourcePicker'
+import { ExternalImages, SourceChoices, SourceInPanel, type ImageSource } from '@/components/SourcePicker'
+import { ExternalDrop, ExternalGrid, type ExternalTool } from '@/components/ExternalPage'
 import { UpscalePage, type UpscaleRequest } from '@/components/UpscalePage'
 import { VaryPage, type VaryRequest } from '@/components/VaryPage'
 import { randomForm } from '@/lib/random'
@@ -17,13 +18,14 @@ import type { EditRequest } from '@/components/EditPanel'
 import { Gallery, type LibraryFilter } from '@/components/Gallery'
 import { LiveBar, type Job } from '@/components/LiveBar'
 import { ResultGrid, type GridSize } from '@/components/ResultGrid'
-import { SettingsPage } from '@/components/SettingsPage'
+import { SettingsPage, type Layout } from '@/components/SettingsPage'
 import { StudioComposer } from '@/components/StudioComposer'
 import {
   cancelJob,
   ComfyError,
   connect,
   deleteOutputs,
+  EXTERNAL,
   fetchBlob,
   jobState,
   listOutputs,
@@ -31,6 +33,7 @@ import {
   loadFavorites,
   loadHistory,
   loadDefaults,
+  loadExternal,
   loadTags,
   loadReveal,
   saveReveal,
@@ -41,13 +44,16 @@ import {
   pushInput,
   queuePrompt,
   saveCharacters,
+  saveExternal,
   saveFavorites,
   saveHistory,
   TMP,
   uploadBlob,
   uploadToInput,
+  viewInputUrl,
   viewUrl,
   type Character,
+  type ExternalImage,
   type OtherJob,
   type ComfyEvent,
   type Settings,
@@ -95,9 +101,10 @@ const NO_INPUTS: Values = {
 const FORM_KEY = 'xianxia.form.v3'
 // presentation only
 const UI_KEY = 'xianxia.ui'
-type View = 'studio' | 'random' | 'characters' | 'edit' | 'upscale' | 'vary' | 'library' | 'settings' | 'comfy'
+type View = 'studio' | 'random' | 'characters' | 'edit' | 'upscale' | 'vary' | 'external' | 'library' | 'settings' | 'comfy'
 type Ui = {
   view: View
+  layout?: Layout
   charTab: 'face' | 'wardrobe'
   grid: GridSize
   random?: Values
@@ -248,6 +255,9 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
       return next
     })
   const { view } = ui
+  const layout: Layout = ui.layout ?? 'pro'
+  // the Pro theme's tokens hang off <html class="pro"> (index.css), so portals (dialogs, popovers) get them too
+  useEffect(() => void document.documentElement.classList.toggle('pro', layout === 'pro'), [layout])
   // the ComfyUI editor is heavy: mount it on first visit, then keep it so edits there survive tab switches
   const [comfySeen, setComfySeen] = useState(ui.view === 'comfy')
   const setView = (v: View) => {
@@ -671,6 +681,40 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
     setOpen(null)
     setView(tab)
   }
+  // ---- Ảnh ngoài: pictures brought in from this computer, kept in input/xianxia/external/ for the image tools
+  const [external, setExternal] = useState<ExternalImage[]>([])
+  useEffect(() => {
+    loadExternal()
+      .then(setExternal)
+      .catch((e) => toast.error((e as Error).message))
+  }, [])
+  const storeExternal = (change: (list: ExternalImage[]) => ExternalImage[]) =>
+    setExternal((prev) => {
+      const next = change(prev)
+      saveExternal(next).catch((e) => toast.error((e as Error).message))
+      return next
+    })
+  const addExternal = async (fs: File[]) => {
+    try {
+      const stamp = Date.now()
+      const added: ExternalImage[] = []
+      for (const [i, f] of fs.entries()) {
+        const safe = f.name.replace(/[^\w.-]+/g, '_').slice(-80)
+        added.push({ path: await uploadBlob(f, `${stamp}_${i}_${safe}`, EXTERNAL), name: f.name, at: stamp })
+      }
+      storeExternal((list) => [...added, ...list])
+      toast.success(added.length > 1 ? `Đã thêm ${added.length} ảnh` : 'Đã thêm ảnh')
+    } catch (err) {
+      toast.error('Không thêm được ảnh', { description: String(err) })
+    }
+  }
+  // the file stays in input/xianxia/external/; only the list forgets it
+  const removeExternal = (x: ExternalImage) => storeExternal((list) => list.filter((y) => y.path !== x.path))
+  const openExternal = (tool: ExternalTool, x: ExternalImage) => {
+    ;({ edit: setEditSrc, upscale: setUpSrc, vary: setVarSrc })[tool]({ src: viewInputUrl(x.path, true), params: null, name: x.name })
+    setView(tool)
+  }
+
   /** the source image's bytes in input/xianxia/tmp/, for LoadImage */
   const toInput = async (s: ImageSource, name: string) => uploadBlob(await fetchBlob(s.src), name, TMP)
 
@@ -888,7 +932,22 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
   }
   const caption = (j: Job) => [j.params.characterName, j.params.outfitName].filter(Boolean).join(' · ')
 
-  const navItem = (id: View, icon: React.ReactNode, title: string, extra?: React.ReactNode) => (
+  const icon = 'size-5 shrink-0 p-0.5'
+  // every page, in nav order; settings sits apart at the bottom
+  type NavEntry = [View, React.ReactNode, string, React.ReactNode?]
+  const nav: NavEntry[] = [
+    ['studio', <Sparkles className={icon} aria-hidden />, 'Tạo ảnh', queue > 0 ? `${queue} chờ` : undefined],
+    ['random', <Dices className={icon} aria-hidden />, 'Ngẫu nhiên'],
+    ['characters', <UsersRound className={icon} aria-hidden />, 'Nhân vật', chars.length],
+    ['edit', <Brush className={icon} aria-hidden />, 'Sửa ảnh'],
+    ['upscale', <Maximize className={icon} aria-hidden />, 'Phóng to'],
+    ['vary', <Shuffle className={icon} aria-hidden />, 'Biến thể'],
+    ['external', <ImageUp className={icon} aria-hidden />, 'Ảnh ngoài', external.length || undefined],
+    ['library', <Images className={icon} aria-hidden />, 'Thư viện', files.length],
+    ['comfy', <Workflow className={icon} aria-hidden />, 'ComfyUI'],
+  ]
+  const settingsNav: NavEntry = ['settings', <Settings2 className={icon} aria-hidden />, 'Cài đặt', colab ? 'Colab' : undefined]
+  const navItem = ([id, icon, title, extra]: NavEntry) => (
     <button
       key={id}
       onClick={() => setView(id)}
@@ -902,7 +961,22 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
       {extra !== undefined && <span className="text-muted-foreground ml-auto text-xs tabular-nums">{extra}</span>}
     </button>
   )
-  const icon = 'size-5 shrink-0 p-0.5'
+  // Pro layout: icon over a short label
+  const railItem = ([id, icon, title, extra]: NavEntry) => (
+    <button
+      key={id}
+      onClick={() => setView(id)}
+      aria-current={view === id ? 'page' : undefined}
+      title={title}
+      className={`flex w-16 shrink-0 flex-col items-center gap-1 rounded-md px-0.5 py-2 text-[10px] leading-tight outline-none transition focus-visible:ring-2 focus-visible:ring-ring ${
+        view === id ? 'bg-secondary text-foreground [&_svg]:text-primary' : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground'
+      }`}
+    >
+      {icon}
+      <span className="w-full truncate text-center">{title}</span>
+      {extra !== undefined && <span className="text-primary -mt-0.5 text-[9px] tabular-nums">{extra}</span>}
+    </button>
+  )
 
   const sizePicker = (
     <Tabs value={ui.grid} onValueChange={(g) => setUi({ grid: g as GridSize })}>
@@ -913,13 +987,14 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
       </TabsList>
     </Tabs>
   )
-  const page = (title: string, body: React.ReactNode, results: React.ReactNode) => (
+  const liveBar = <LiveBar cfg={cfg} jobs={jobs} others={others} otherStart={otherStart.current} onCancel={cancel} />
+  const page = (title: string, body: React.ReactNode, results: React.ReactNode, resultsTitle = 'Kết quả') => (
     <div className="mx-auto max-w-6xl space-y-5 px-5 py-6 lg:px-8">
       <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
       {body}
-      <LiveBar cfg={cfg} jobs={jobs} others={others} otherStart={otherStart.current} onCancel={cancel} />
+      {liveBar}
       <div className="flex items-center justify-between gap-3 pt-2">
-        <h2 className="text-muted-foreground text-sm font-medium">Kết quả</h2>
+        <h2 className="text-muted-foreground text-sm font-medium">{resultsTitle}</h2>
         {sizePicker}
       </div>
       {results}
@@ -1001,223 +1076,323 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
     pending: pvPending.length,
   }
 
+  // what each page shows, laid out by either layout: controls (form) and results (the jobs it made).
+  // source: an image tool, whose picker moves to the side panel in the Pro layout
+  type PageDef = {
+    title: string
+    controls: React.ReactNode
+    results: React.ReactNode
+    resultsTitle?: string
+    source?: { source: ImageSource | null; setSource: (s: ImageSource | null) => void }
+  }
+  const pages: Partial<Record<View, PageDef>> = {
+    studio: {
+      title: 'Tạo ảnh',
+      controls: (
+        <StudioComposer
+          editTier={editTier}
+          cfg={cfg}
+          values={values}
+          setValues={setValues}
+          onGenerate={generate}
+          chars={chars}
+          onManage={() => setView('characters')}
+          graphOf={(v) => buildPrompt(cfg, toSend(v))}
+          sceneFile={scenes.find((j) => j.images[0] && j.params.scene === values.scene)?.images[0]}
+        />
+      ),
+      results: (
+        <ResultGrid
+          {...grid}
+          jobs={scenes}
+          caption={caption}
+          onOpen={(j) => setOpen(j.images[0])}
+          onFinish={(j) => finish(j.params, j.images[0])}
+          onReuse={(j) => reuse(j.params)}
+          empty="Chưa có ảnh nào. Gõ mô tả ở trên rồi bấm Tạo ảnh. Rê chuột lên ảnh để hoàn thiện, dùng lại hoặc yêu thích."
+        />
+      ),
+    },
+    characters: {
+      title: 'Nhân vật',
+      controls: (
+        <CharactersComposer
+          editTier={editTier}
+          cfg={cfg}
+          values={values}
+          setValues={setValues}
+          chars={chars}
+          tab={step === 'wardrobe' ? 'wardrobe' : 'face'}
+          setTab={(t) => setUi({ charTab: t })}
+          picked={picked}
+          setPicked={setPicked}
+          saveChars={saveChars}
+          onGenerate={generate}
+          onRenamed={renameInHistory}
+          trialFile={trialOf(values)?.images[0]}
+        />
+      ),
+      results:
+        step === 'wardrobe' ? (
+          <ResultGrid
+            {...grid}
+            jobs={trials}
+            selected={trialOf(values)?.images[0]}
+            caption={(j) => String(j.params.outfitName || '')}
+            onOpen={loadTrial}
+            onZoom={setOpen}
+            empty="Chọn mẫu hoặc mô tả một bộ đồ rồi bấm Thử bộ đồ. Bấm một ảnh thử để nạp lại thiết kế đó."
+          />
+        ) : (
+          <ResultGrid
+            {...grid}
+            jobs={candidates}
+            selected={picked?.file}
+            caption={(j) => `seed ${String(j.params.seed)}`}
+            onOpen={pickCandidate}
+            onZoom={setOpen}
+            empty="Chưa có gương mặt nào. Mô tả ở trên rồi bấm Tạo gương mặt."
+          />
+        ),
+    },
+    random: {
+      title: 'Ngẫu nhiên',
+      controls: (
+        <RandomPage
+          editTier={editTier}
+          cfg={cfg}
+          chars={chars}
+          values={randomVals}
+          setValues={(v) => setUi({ random: v })}
+          onGenerate={generateRandom}
+          secondsPerImage={MODE_SECONDS[randomMode?.id ?? ''] ?? 0}
+          favDrafts={favDrafts.length}
+          onFinishFavorites={finishFavorites}
+        />
+      ),
+      results: (
+        <ResultGrid
+          {...grid}
+          jobs={randoms}
+          caption={(j) => String(j.params.random_caption ?? '')}
+          onOpen={(j) => setOpen(j.images[0])}
+          onFinish={(j) => finish(j.params, j.images[0])}
+          onReuse={(j) => reuse(j.params)}
+          empty="Chưa có ảnh ngẫu nhiên. Chọn độ gợi cảm rồi bấm Tạo."
+        />
+      ),
+    },
+    edit: {
+      title: 'Sửa ảnh',
+      source: { source: editSrc, setSource: setEditSrc },
+      controls: <EditPage files={files} meta={meta} source={editSrc} setSource={setEditSrc} onSubmit={edit} />,
+      results: (
+        <ResultGrid
+          {...grid}
+          jobs={edits}
+          caption={(j) => String(j.params.edit_prompt ?? '').replace(/^\(|:1\.3\)$/g, '') || 'vẽ lại'}
+          onOpen={(j) =>
+            setEditSrc({
+              src: viewUrl(j.images[0]),
+              params: j.params,
+              name: j.images[0],
+            })
+          }
+          onZoom={setOpen}
+          empty="Chưa sửa ảnh nào. Tô vùng cần đổi ở trên rồi bấm Sửa vùng tô. Bấm một kết quả để sửa tiếp trên ảnh đó."
+        />
+      ),
+    },
+    upscale: {
+      title: 'Phóng to',
+      source: { source: upSrc, setSource: setUpSrc },
+      controls: <UpscalePage files={files} meta={meta} source={upSrc} setSource={setUpSrc} onSubmit={upscale} />,
+      results: (
+        <ResultGrid
+          {...grid}
+          jobs={upscales}
+          caption={(j) => `${j.params.up_w}×${j.params.up_h}${Number(j.params.up_redraw) ? ` · chi tiết ${j.params.up_redraw}` : ''}`}
+          onOpen={(j) => setOpen(j.images[0])}
+          empty="Chọn một ảnh ở trên, chọn mức phóng rồi bấm Phóng to."
+        />
+      ),
+    },
+    vary: {
+      title: 'Biến thể',
+      source: { source: varSrc, setSource: setVarSrc },
+      controls: <VaryPage cfg={cfg} files={files} meta={meta} source={varSrc} setSource={setVarSrc} onSubmit={vary} />,
+      results: (
+        <ResultGrid
+          {...grid}
+          jobs={variations}
+          caption={(j) => `mức ${j.params.var_strength}`}
+          onOpen={(j) => setOpen(j.images[0])}
+          onFinish={(j) => finish(j.params, j.images[0])}
+          onReuse={(j) =>
+            setVarSrc({
+              src: viewUrl(j.images[0]),
+              params: j.params,
+              name: j.images[0],
+            })
+          }
+          reuseLabel="Lấy ảnh này làm ảnh gốc mới"
+          empty="Chọn ảnh gốc ở trên rồi bấm Tạo biến thể. Nút Dùng lại trên một kết quả lấy nó làm ảnh gốc mới."
+        />
+      ),
+    },
+    external: {
+      title: 'Ảnh ngoài',
+      resultsTitle: `Ảnh đã thêm · ${external.length}`,
+      controls: <ExternalDrop onAdd={addExternal} />,
+      results: <ExternalGrid items={external} onOpen={openExternal} onRemove={removeExternal} />,
+    },
+  }
+  const def = pages[view]
+  const comfyPage = comfySeen && <ComfyPage visible={view === 'comfy'} prompt={() => buildPrompt(cfg, applyStep(cfg, { ...values, ...NO_INPUTS }, 'scene'))} />
+  const settingsPage = view === 'settings' && (
+    <SettingsPage
+      settings={settings}
+      onSaved={setSettings}
+      cfg={cfg}
+      reveal={reveal}
+      defaults={defaultsEdit}
+      layout={layout}
+      onLayout={(l) => setUi({ layout: l })}
+    />
+  )
+  const libraryPage = view === 'library' && (
+    <div className="space-y-6 px-5 py-6 lg:px-8">
+      <header>
+        <h1 className="text-2xl font-semibold tracking-tight">Thư viện</h1>
+        <p className="text-muted-foreground text-sm tabular-nums">{files.length} ảnh. Bấm để xem; tích ô góc trái để chọn nhiều ảnh (Shift để chọn một dải).</p>
+      </header>
+      <Gallery
+        cfg={cfg}
+        files={files}
+        meta={meta}
+        favorites={favs}
+        onFavorite={toggleFavorite}
+        onFavoriteMany={favoriteMany}
+        onDelete={deleteImages}
+        times={times}
+        open={open}
+        setOpen={setOpen}
+        onReuse={reuse}
+        onFinish={finish}
+        onFinishMany={finishMany}
+        onOpenIn={openIn}
+        filter={ui.library}
+        setFilter={(library) => setUi({ library })}
+      />
+    </div>
+  )
+  // the full-size viewer of every page but the library (which has its own grid)
+  const viewer = view !== 'library' && (
+    <Gallery
+      cfg={cfg}
+      grid={false}
+      files={files}
+      meta={meta}
+      favorites={favs}
+      onFavorite={toggleFavorite}
+      onFavoriteMany={favoriteMany}
+      onDelete={deleteImages}
+      times={times}
+      open={open}
+      setOpen={setOpen}
+      onReuse={reuse}
+      onFinish={finish}
+      onOpenIn={openIn}
+    />
+  )
+
+  const classic = (
+    <div className="text-foreground flex min-h-svh flex-col lg:grid lg:h-svh lg:grid-cols-[200px_minmax(0,1fr)]">
+      <aside className="bg-sidebar flex flex-col gap-6 border-b px-3 py-4 lg:border-r lg:border-b-0">
+        <div className="flex items-center gap-2.5 px-1.5">
+          <span className="brand-mark" aria-hidden>
+            仙
+          </span>
+          <span className="text-[0.95rem] font-semibold tracking-tight">{cfg.title}</span>
+        </div>
+        <nav aria-label="Trang" className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
+          {nav.map(navItem)}
+        </nav>
+        <div className="mt-auto">{navItem(settingsNav)}</div>
+      </aside>
+
+      <main className="min-w-0 lg:overflow-y-auto">
+        {comfyPage}
+        {def && page(def.title, def.controls, def.results, def.resultsTitle)}
+        {settingsPage}
+        {libraryPage}
+      </main>
+      {viewer}
+    </div>
+  )
+
+  // Pro: icon rail | control panel (the page's form, or an image tool's source picker) | results
+  const panel = def && (def.source ? <SourceChoices compact files={files} meta={meta} {...def.source} /> : def.controls)
+  const pro = (
+    <div
+      className={`text-foreground flex min-h-svh flex-col lg:grid lg:h-svh ${panel ? 'lg:grid-cols-[72px_380px_minmax(0,1fr)]' : 'lg:grid-cols-[72px_minmax(0,1fr)]'}`}
+    >
+      <nav
+        aria-label="Trang"
+        className="bg-sidebar flex items-center gap-1 overflow-x-auto border-b px-2 py-2 lg:flex-col lg:overflow-visible lg:border-r lg:border-b-0 lg:px-1 lg:py-3"
+      >
+        {/* TODO(logo): placeholder mark until the app has a logo */}
+        <span className="bg-secondary text-primary mb-0 grid size-9 shrink-0 place-items-center rounded-md lg:mb-3" title={cfg.title}>
+          <Heart className="size-4 fill-current" aria-hidden />
+        </span>
+        {nav.map(railItem)}
+        <div className="flex gap-1 lg:mt-auto lg:flex-col">
+          {railItem(settingsNav)}
+          <button
+            onClick={() => setUi({ layout: 'classic' })}
+            title="Về giao diện cũ (đổi lại trong Cài đặt)"
+            className="text-muted-foreground hover:bg-secondary/60 hover:text-foreground flex w-16 shrink-0 flex-col items-center gap-1 rounded-md py-2 text-[10px] leading-tight outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <PanelLeftClose className={icon} aria-hidden />
+            Giao diện cũ
+          </button>
+        </div>
+      </nav>
+
+      {panel && def && (
+        <aside aria-label={def.title} className="bg-card min-w-0 space-y-4 border-b p-4 lg:overflow-y-auto lg:border-r lg:border-b-0">
+          <h1 className="pro-label">{def.title}</h1>
+          {panel}
+        </aside>
+      )}
+
+      <main className="min-w-0 lg:overflow-y-auto">
+        {comfyPage}
+        {def && (
+          <div className="space-y-4 px-5 pb-8 lg:px-6">
+            <div className="bg-background/90 sticky top-0 z-10 -mx-5 px-5 pt-4 pb-2 backdrop-blur lg:-mx-6 lg:px-6">{liveBar}</div>
+            {def.source && <SourceInPanel.Provider value>{def.controls}</SourceInPanel.Provider>}
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="pro-label">{def.resultsTitle ?? 'Kết quả'}</h2>
+              {sizePicker}
+            </div>
+            {def.results}
+          </div>
+        )}
+        {settingsPage}
+        {libraryPage}
+      </main>
+      {viewer}
+    </div>
+  )
+
   return (
     <PreviewContext.Provider value={previews}>
       <TagEditContext.Provider value={tagEdit}>
-        <div className="text-foreground flex min-h-svh flex-col lg:grid lg:h-svh lg:grid-cols-[200px_minmax(0,1fr)]">
-          <aside className="bg-sidebar flex flex-col gap-6 border-b px-3 py-4 lg:border-r lg:border-b-0">
-            <div className="flex items-center gap-2.5 px-1.5">
-              <span className="brand-mark" aria-hidden>
-                仙
-              </span>
-              <span className="text-[0.95rem] font-semibold tracking-tight">{cfg.title}</span>
-            </div>
-            <nav aria-label="Trang" className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
-              {navItem('studio', <Sparkles className={icon} aria-hidden />, 'Tạo ảnh', queue > 0 ? `${queue} chờ` : undefined)}
-              {navItem('random', <Dices className={icon} aria-hidden />, 'Ngẫu nhiên')}
-              {navItem('characters', <UsersRound className={icon} aria-hidden />, 'Nhân vật', chars.length)}
-              {navItem('edit', <Brush className={icon} aria-hidden />, 'Sửa ảnh')}
-              {navItem('upscale', <Maximize className={icon} aria-hidden />, 'Phóng to')}
-              {navItem('vary', <Shuffle className={icon} aria-hidden />, 'Biến thể')}
-              {navItem('library', <Images className={icon} aria-hidden />, 'Thư viện', files.length)}
-              {navItem('comfy', <Workflow className={icon} aria-hidden />, 'ComfyUI')}
-            </nav>
-            <div className="mt-auto">{navItem('settings', <Settings2 className={icon} aria-hidden />, 'Cài đặt', colab ? 'Colab' : undefined)}</div>
-          </aside>
-
-          <main className="min-w-0 lg:overflow-y-auto">
-            {comfySeen && <ComfyPage visible={view === 'comfy'} prompt={() => buildPrompt(cfg, applyStep(cfg, { ...values, ...NO_INPUTS }, 'scene'))} />}
-            {view === 'studio' &&
-              page(
-                'Tạo ảnh',
-                <StudioComposer
-                  editTier={editTier}
-                  cfg={cfg}
-                  values={values}
-                  setValues={setValues}
-                  onGenerate={generate}
-                  chars={chars}
-                  onManage={() => setView('characters')}
-                  graphOf={(v) => buildPrompt(cfg, toSend(v))}
-                  sceneFile={scenes.find((j) => j.images[0] && j.params.scene === values.scene)?.images[0]}
-                />,
-                <ResultGrid
-                  {...grid}
-                  jobs={scenes}
-                  caption={caption}
-                  onOpen={(j) => setOpen(j.images[0])}
-                  onFinish={(j) => finish(j.params, j.images[0])}
-                  onReuse={(j) => reuse(j.params)}
-                  empty="Chưa có ảnh nào. Gõ mô tả ở trên rồi bấm Tạo ảnh. Rê chuột lên ảnh để hoàn thiện, dùng lại hoặc yêu thích."
-                />,
-              )}
-            {view === 'characters' &&
-              page(
-                'Nhân vật',
-                <CharactersComposer
-                  editTier={editTier}
-                  cfg={cfg}
-                  values={values}
-                  setValues={setValues}
-                  chars={chars}
-                  tab={step === 'wardrobe' ? 'wardrobe' : 'face'}
-                  setTab={(t) => setUi({ charTab: t })}
-                  picked={picked}
-                  setPicked={setPicked}
-                  saveChars={saveChars}
-                  onGenerate={generate}
-                  onRenamed={renameInHistory}
-                  trialFile={trialOf(values)?.images[0]}
-                />,
-                step === 'wardrobe' ? (
-                  <ResultGrid
-                    {...grid}
-                    jobs={trials}
-                    selected={trialOf(values)?.images[0]}
-                    caption={(j) => String(j.params.outfitName || '')}
-                    onOpen={loadTrial}
-                    onZoom={setOpen}
-                    empty="Chọn mẫu hoặc mô tả một bộ đồ rồi bấm Thử bộ đồ. Bấm một ảnh thử để nạp lại thiết kế đó."
-                  />
-                ) : (
-                  <ResultGrid
-                    {...grid}
-                    jobs={candidates}
-                    selected={picked?.file}
-                    caption={(j) => `seed ${String(j.params.seed)}`}
-                    onOpen={pickCandidate}
-                    onZoom={setOpen}
-                    empty="Chưa có gương mặt nào. Mô tả ở trên rồi bấm Tạo gương mặt."
-                  />
-                ),
-              )}
-            {view === 'random' &&
-              page(
-                'Ngẫu nhiên',
-                <RandomPage
-                  editTier={editTier}
-                  cfg={cfg}
-                  chars={chars}
-                  values={randomVals}
-                  setValues={(v) => setUi({ random: v })}
-                  onGenerate={generateRandom}
-                  secondsPerImage={MODE_SECONDS[randomMode?.id ?? ''] ?? 0}
-                  favDrafts={favDrafts.length}
-                  onFinishFavorites={finishFavorites}
-                />,
-                <ResultGrid
-                  {...grid}
-                  jobs={randoms}
-                  caption={(j) => String(j.params.random_caption ?? '')}
-                  onOpen={(j) => setOpen(j.images[0])}
-                  onFinish={(j) => finish(j.params, j.images[0])}
-                  onReuse={(j) => reuse(j.params)}
-                  empty="Chưa có ảnh ngẫu nhiên. Chọn độ gợi cảm rồi bấm Tạo."
-                />,
-              )}
-            {view === 'edit' &&
-              page(
-                'Sửa ảnh',
-                <EditPage files={files} meta={meta} source={editSrc} setSource={setEditSrc} onSubmit={edit} />,
-                <ResultGrid
-                  {...grid}
-                  jobs={edits}
-                  caption={(j) => String(j.params.edit_prompt ?? '').replace(/^\(|:1\.3\)$/g, '') || 'vẽ lại'}
-                  onOpen={(j) =>
-                    setEditSrc({
-                      src: viewUrl(j.images[0]),
-                      params: j.params,
-                      name: j.images[0],
-                    })
-                  }
-                  onZoom={setOpen}
-                  empty="Chưa sửa ảnh nào. Tô vùng cần đổi ở trên rồi bấm Sửa vùng tô. Bấm một kết quả để sửa tiếp trên ảnh đó."
-                />,
-              )}
-            {view === 'upscale' &&
-              page(
-                'Phóng to',
-                <UpscalePage files={files} meta={meta} source={upSrc} setSource={setUpSrc} onSubmit={upscale} />,
-                <ResultGrid
-                  {...grid}
-                  jobs={upscales}
-                  caption={(j) => `${j.params.up_w}×${j.params.up_h}${Number(j.params.up_redraw) ? ` · chi tiết ${j.params.up_redraw}` : ''}`}
-                  onOpen={(j) => setOpen(j.images[0])}
-                  empty="Chọn một ảnh ở trên, chọn mức phóng rồi bấm Phóng to."
-                />,
-              )}
-            {view === 'vary' &&
-              page(
-                'Biến thể',
-                <VaryPage cfg={cfg} files={files} meta={meta} source={varSrc} setSource={setVarSrc} onSubmit={vary} />,
-                <ResultGrid
-                  {...grid}
-                  jobs={variations}
-                  caption={(j) => `mức ${j.params.var_strength}`}
-                  onOpen={(j) => setOpen(j.images[0])}
-                  onFinish={(j) => finish(j.params, j.images[0])}
-                  onReuse={(j) =>
-                    setVarSrc({
-                      src: viewUrl(j.images[0]),
-                      params: j.params,
-                      name: j.images[0],
-                    })
-                  }
-                  reuseLabel="Lấy ảnh này làm ảnh gốc mới"
-                  empty="Chọn ảnh gốc ở trên rồi bấm Tạo biến thể. Nút Dùng lại trên một kết quả lấy nó làm ảnh gốc mới."
-                />,
-              )}
-            {view === 'settings' && <SettingsPage settings={settings} onSaved={setSettings} cfg={cfg} reveal={reveal} defaults={defaultsEdit} />}
-            {view === 'library' && (
-              <div className="space-y-6 px-5 py-6 lg:px-8">
-                <header>
-                  <h1 className="text-2xl font-semibold tracking-tight">Thư viện</h1>
-                  <p className="text-muted-foreground text-sm tabular-nums">
-                    {files.length} ảnh. Bấm để xem; tích ô góc trái để chọn nhiều ảnh (Shift để chọn một dải).
-                  </p>
-                </header>
-                <Gallery
-                  cfg={cfg}
-                  files={files}
-                  meta={meta}
-                  favorites={favs}
-                  onFavorite={toggleFavorite}
-                  onFavoriteMany={favoriteMany}
-                  onDelete={deleteImages}
-                  times={times}
-                  open={open}
-                  setOpen={setOpen}
-                  onReuse={reuse}
-                  onFinish={finish}
-                  onFinishMany={finishMany}
-                  onOpenIn={openIn}
-                  filter={ui.library}
-                  setFilter={(library) => setUi({ library })}
-                />
-              </div>
-            )}
-          </main>
-
-          {view !== 'library' && (
-            <Gallery
-              cfg={cfg}
-              grid={false}
-              files={files}
-              meta={meta}
-              favorites={favs}
-              onFavorite={toggleFavorite}
-              onFavoriteMany={favoriteMany}
-              onDelete={deleteImages}
-              times={times}
-              open={open}
-              setOpen={setOpen}
-              onReuse={reuse}
-              onFinish={finish}
-              onOpenIn={openIn}
-            />
-          )}
+        <ExternalImages.Provider value={external}>
+          {layout === 'pro' ? pro : classic}
           <Toaster richColors position="bottom-center" />
-        </div>
+        </ExternalImages.Provider>
       </TagEditContext.Provider>
     </PreviewContext.Provider>
   )

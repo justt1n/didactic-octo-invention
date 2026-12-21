@@ -6,6 +6,14 @@ import type { Graph, Values } from '../src/lib/graph'
 
 document.documentElement.classList.add('dark')
 
+// screenshots of the preview: ?ui=<json> seeds the stored UI state, ?click=<css>|<css> clicks those in turn after load
+const shot = new URLSearchParams(location.search)
+if (shot.get('ui')) localStorage.setItem('xianxia.ui', shot.get('ui')!)
+shot
+  .get('click')
+  ?.split('|')
+  .forEach((sel, i) => setTimeout(() => document.querySelector<HTMLElement>(sel)?.click(), 1500 + i * 500))
+
 // the app fetches its config from the ComfyUI route; answer it from the bundled copy
 const realFetch = window.fetch.bind(window)
 const bundled: Record<string, unknown> = { '/xianxia/app.json': appConfig, '/xianxia/minor_words.json': minorWords }
@@ -59,7 +67,8 @@ let chars: Character[] = [
 ]
 
 export const viewUrl = (filename: string, thumb = false) => placeholder(filename.replace(/_\.png$/, '').slice(-5), hueOf(filename), !thumb && false)
-export const viewInputUrl = (path: string) => placeholder('chân dung', hueOf(path))
+// uploaded blobs (Ảnh ngoài) show themselves; anything else is a drawn portrait
+export const viewInputUrl = (path: string) => blobs.get(path) ?? placeholder('chân dung', hueOf(path))
 
 export async function loadCharacters() {
   return structuredClone(chars)
@@ -144,3 +153,60 @@ export function connect(onEvent: Listener) {
   listeners.add(onEvent)
   return () => listeners.delete(onEvent)
 }
+
+// ---- stubs for the rest of comfy.ts: settings and lists live in memory for the session
+export type JobState = { status: 'queued' | 'running' | 'done' | 'error' | 'cancelled'; images: string[]; error?: string }
+export type OtherJob = { id: string; running: boolean; prompt: Graph; params?: Values; node?: string | null; value?: number; max?: number }
+export type ModelInfo = { name: string; arch: string; size?: number }
+export type Settings = { colabUrl: string; useColab: boolean }
+export type Scene = { name: string; prompt: string; attrs?: Record<string, string>; thumb?: string }
+export type RevealOverride = { tiers: import('../src/lib/reveal').RevealTier[] }
+export type ExternalImage = { path: string; name: string; at: number }
+export const TMP = 'xianxia/tmp'
+export const EXTERNAL = 'xianxia/external'
+const store = new Map<string, unknown>()
+const reader =
+  <T>(k: string, fallback: T) =>
+  async (): Promise<T> =>
+    structuredClone((store.get(k) as T) ?? fallback)
+const writer =
+  <T>(k: string) =>
+  async (v: T) =>
+    void store.set(k, structuredClone(v))
+const remover = (k: string) => async () => void store.delete(k)
+export const loadReveal = reader<RevealOverride | null>('reveal', null)
+export const saveReveal = writer<RevealOverride>('reveal')
+export const resetReveal = remover('reveal')
+export const loadTags = reader<import('../src/lib/graph').TagsOverride | null>('tags', null)
+export const saveTags = writer<import('../src/lib/graph').TagsOverride>('tags')
+export const loadDefaults = reader<import('../src/lib/graph').DefaultsOverride | null>('defaults', null)
+export const saveDefaults = writer<import('../src/lib/graph').DefaultsOverride>('defaults')
+export const resetDefaults = remover('defaults')
+export const loadSettings = reader<Settings>('settings', { colabUrl: '', useColab: false })
+export const saveSettings = writer<Settings>('settings')
+export const loadScenes = reader<Scene[]>('scenes', [])
+export const saveScenes = writer<Scene[]>('scenes')
+export const loadFavorites = reader<string[]>('favorites', [])
+export const saveFavorites = writer<string[]>('favorites')
+export const loadPresets = reader<Record<string, Values>>('presets', {})
+export const savePresets = writer<Record<string, Values>>('presets')
+export const loadExternal = reader<ExternalImage[]>('external', [])
+export const saveExternal = writer<ExternalImage[]>('external')
+export const mergeHistory = (ours: HistoryItem[]) => ours
+export const jobState = async (): Promise<JobState | null> => null
+export const otherJobs = async (): Promise<OtherJob[]> => []
+export const probe = async (): Promise<string | null> => null
+export const pushInput = async () => {}
+export const listModels = async (): Promise<ModelInfo[]> => [{ name: 'SemiRealMM_v5.safetensors', arch: 'sdxl' }]
+export async function deleteOutputs(files: string[]) {
+  outputs = outputs.filter((o) => !files.includes(o))
+  return files
+}
+export const fetchBlob = async (url: string) => (await fetch(url)).blob()
+const blobs = new Map<string, string>()
+export async function uploadBlob(blob: Blob, name: string, subfolder = 'xianxia') {
+  const path = `${subfolder}/${name}`
+  blobs.set(path, URL.createObjectURL(blob))
+  return path
+}
+export const thumbUrl = (t: string) => (t.includes('/') ? viewInputUrl(t) : viewUrl(t, true))

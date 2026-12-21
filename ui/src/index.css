@@ -125,6 +125,38 @@
     --sidebar-ring: var(--jade);
 }
 
+/* Pro layout (html.pro): slate workspace, one green accent, Inter, small radii. Overrides .dark. */
+html.pro {
+    --jade: #3ddc97;
+    --background: #0e1014;
+    --foreground: #e5e7ec;
+    --card: #14171d;
+    --card-foreground: #e5e7ec;
+    --popover: #1a1e26;
+    --popover-foreground: #e5e7ec;
+    --primary: #3ddc97;
+    --primary-foreground: #04150d;
+    --secondary: #1f232c;
+    --secondary-foreground: #e5e7ec;
+    --muted: #1a1d24;
+    --muted-foreground: #868c99;
+    --accent: #232833;
+    --accent-foreground: #e5e7ec;
+    --border: rgb(255 255 255 / 7%);
+    --input: rgb(255 255 255 / 10%);
+    --ring: #3ddc97;
+    --chart-1: #3ddc97;
+    --sidebar: #0b0d10;
+    --sidebar-foreground: #e5e7ec;
+    --sidebar-primary: #3ddc97;
+    --sidebar-primary-foreground: #04150d;
+    --sidebar-accent: #1f232c;
+    --sidebar-border: rgb(255 255 255 / 7%);
+    --sidebar-ring: #3ddc97;
+    --radius: 0.4rem;
+    font-family: 'Inter', 'Be Vietnam Pro', system-ui, sans-serif;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -144,6 +176,11 @@
     background: var(--seal);
     box-shadow: inset 0 0 0 1.5px rgb(244 236 224 / 45%);
   }
+  /* Pro layout: section labels in small mono caps */
+  .pro-label {
+    @apply text-muted-foreground text-[0.7rem] font-medium tracking-[0.12em] uppercase;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+  }
   .kbd {
     @apply rounded border border-current/25 px-1 font-sans text-[0.68rem] leading-4 opacity-70;
   }
@@ -151,4 +188,23 @@
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
+/* Pro layout: the option tiles become a one-column list in the narrow panel, each panel opening under its own row.
+   Unlayered so it wins over the tiles' utility classes. */
+html.pro .tile-grid {
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 0.25rem;
+}
+html.pro .tile {
+  @apply aspect-auto flex-row items-center justify-start gap-3 px-3 py-2.5;
+}
+html.pro .tile > span:first-child {
+  @apply justify-start gap-1.5;
+}
+html.pro .tile > span:last-child > span:last-child {
+  @apply mt-0.5 line-clamp-1;
+}
+html.pro .tile-panel {
+  @apply order-none p-3;
 }

@@ -259,6 +259,12 @@ export const saveFavorites = (list: string[]) => writeUser('xianxia_favorites.js
 export const loadPresets = () => readUser<Record<string, Values>>('xianxia_presets.json', {}, 'preset')
 export const savePresets = (p: Record<string, Values>) => writeUser('xianxia_presets.json', p, 'preset')
 
+/** Images brought in from outside the app (Ảnh ngoài tab): copies in input/xianxia/external/, newest first. */
+export type ExternalImage = { path: string; name: string; at: number }
+export const EXTERNAL = 'xianxia/external'
+export const loadExternal = () => readUser<ExternalImage[]>('xianxia_external.json', [], 'ảnh ngoài')
+export const saveExternal = (list: ExternalImage[]) => writeUser('xianxia_external.json', list, 'ảnh ngoài')
+
 /** Input subfolder for throwaway job inputs (drafts, edit masks, upscale/vary copies); the server prunes it after 7 days. */
 export const TMP = 'xianxia/tmp'
 
@@ -292,12 +298,12 @@ export const thumbUrl = (t: string) => (t.includes('/') ? viewInputUrl(t) : view
 
 export const viewUrl = (filename: string, thumb = false) => `/view?filename=${encodeURIComponent(filename)}&type=output${thumb ? '&preview=webp;60' : ''}`
 
-/** "xianxia/a.png" in the input folder */
-export const viewInputUrl = (path: string) => {
+/** "xianxia/a.png" in the input folder; `full`: the original bytes, not the webp thumbnail */
+export const viewInputUrl = (path: string, full = false) => {
   const i = path.lastIndexOf('/')
   const q =
     i < 0 ? `filename=${encodeURIComponent(path)}` : `filename=${encodeURIComponent(path.slice(i + 1))}&subfolder=${encodeURIComponent(path.slice(0, i))}`
-  return `/view?${q}&type=input&preview=webp;60`
+  return `/view?${q}&type=input${full ? '' : '&preview=webp;60'}`
 }
 
 /** Read the app_params that SaveImage wrote into the PNG tEXt chunk. */

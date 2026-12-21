@@ -120,7 +120,7 @@ export function Composer({
 /** Grid of square Tiles; the open tile's panel spans the full width under them. */
 export function TileGrid({ min = '8rem', children }: { min?: string; children: ReactNode }) {
   return (
-    <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${min}, 1fr))` }}>
+    <div className="tile-grid grid gap-2" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${min}, 1fr))` }}>
       {children}
     </div>
   )
@@ -156,7 +156,7 @@ export function Tile({
         aria-expanded={open}
         aria-controls={panel}
         onClick={onToggle}
-        className={`flex aspect-square min-w-0 scroll-mt-4 flex-col justify-between rounded-xl border p-3 text-left transition outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+        className={`tile flex aspect-square min-w-0 scroll-mt-4 flex-col justify-between rounded-xl border p-3 text-left transition outline-none focus-visible:ring-2 focus-visible:ring-ring ${
           open
             ? 'border-primary bg-primary/10'
             : active
@@ -175,7 +175,7 @@ export function Tile({
       </button>
       {open && (
         // order-last: below every tile of the grid, whatever row this tile sits in
-        <div id={panel} role="region" aria-labelledby={id} className="bg-card order-last col-span-full space-y-3 rounded-xl border p-4">
+        <div id={panel} role="region" aria-labelledby={id} className="tile-panel bg-card order-last col-span-full space-y-3 rounded-xl border p-4">
           <div className="flex items-center gap-2">
             <span className="text-primary [&_svg]:size-4">{icon}</span>
             <h3 className="flex-1 text-sm font-medium">{title}</h3>
