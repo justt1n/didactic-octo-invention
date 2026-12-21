@@ -196,7 +196,7 @@ export function StudioComposer({ cfg, values, setValues, onGenerate, chars, onMa
           title="Mỗi ảnh bốc lại góc máy, tư thế/hành động, ánh mắt, ánh sáng, thời gian và biểu cảm; giữ nhân vật, bộ đồ, địa điểm"
         >
           <input type="checkbox" className="accent-primary size-4" checked={!!values.diverse} onChange={(e) => set('diverse', e.target.checked)} />
-          Đa dạng
+          Bán ngẫu nhiên
         </label>
         {!randomOutfit && (
           <Chip title="Bộ đồ" icon={<Shirt />} label={String(values.outfitName || (freeOutfit && outfitSt.extra ? 'Tự nhập' : 'Bộ đồ tự mô tả'))} wide>
@@ -326,7 +326,7 @@ export function StudioComposer({ cfg, values, setValues, onGenerate, chars, onMa
           <DialogDescription>
             {count > 1 ? `${count} ảnh, mỗi ảnh một bố cục, cùng prompt.` : 'Sửa ở đây là sửa luôn form.'}
             {randomOutfit && ' Bộ đồ ngẫu nhiên: mỗi ảnh một bộ khác, phần trang phục dưới đây chỉ là ví dụ (trừ khi sửa tay).'}
-            {!!values.diverse && ' Đa dạng: góc máy, tư thế, ánh sáng, biểu cảm bốc lại cho từng ảnh, prompt dưới đây chỉ là ví dụ.'}
+            {!!values.diverse && ' Bán ngẫu nhiên: góc máy, tư thế, ánh sáng, biểu cảm bốc lại cho từng ảnh, prompt dưới đây chỉ là ví dụ.'}
           </DialogDescription>
           <PromptPanel values={values} setValues={setValues} graphOf={graphOf} />
           <div className="flex flex-wrap items-center gap-2 border-t pt-3">

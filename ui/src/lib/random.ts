@@ -119,7 +119,7 @@ export function fixedForm(cfg: AppConfig, user: Values): Values {
   }
 }
 
-/** What the Đa dạng switch re-draws per image; character, outfit and place stay. */
+/** What the Bán ngẫu nhiên (semi-random) switch re-draws per image; character, outfit and place stay. */
 const DIVERSE: Record<string, string[]> = { scene: ['shot', 'pose', 'action', 'gaze', 'light', 'time'], character: ['expression'] }
 
 /**
