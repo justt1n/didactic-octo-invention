@@ -83,12 +83,14 @@ export type Builder = {
 }
 /** saved selections of one builder: attr id -> option ids joined by ",", plus "extra" free text */
 export type BuilderState = Record<string, string>
+/** BuilderState key: set, the builder's always-on base text is left out (Tạo ảnh's reset); picks keep it off until a new form */
+export const NO_BASE = 'nobase'
 
 const key = (b: string, attr: string) => `b.${b}.${attr}`
 
 export function builderState(builders: Record<string, Builder>, b: string, values: Values): BuilderState {
   const st: BuilderState = {}
-  for (const a of [...builders[b].attrs.map((x) => x.id), 'extra']) {
+  for (const a of [...builders[b].attrs.map((x) => x.id), 'extra', NO_BASE]) {
     const v = values[key(b, a)]
     if (v) st[a] = String(v)
   }
@@ -96,7 +98,7 @@ export function builderState(builders: Record<string, Builder>, b: string, value
 }
 
 export function compose(builder: Builder, st: BuilderState): string {
-  const parts = [builder.base ?? '']
+  const parts = [st[NO_BASE] ? '' : (builder.base ?? '')]
   for (const a of builder.attrs) {
     const ids = (st[a.id] ?? '').split(',').filter(Boolean)
     for (const id of ids) parts.push(a.options.find((o) => o.id === id)?.tags ?? '')
@@ -333,9 +335,8 @@ export function outsideParams(cfg: AppConfig): Values {
 }
 
 /**
- * Tạo ảnh's reset: no saved character or outfit, no builder picks or free text (a builder's always-on base stays,
- * reconcileBuilders would put it back anyway), no hand-written prompt, the default negative. Model, sampler,
- * toggles, size and seeds stay.
+ * Tạo ảnh's reset: no saved character or outfit, no builder picks, free text or always-on base, no hand-written
+ * prompt, the default negative. Model, sampler, toggles, size and seeds stay.
  */
 export function blankForm(cfg: AppConfig, values: Values): Values {
   let v: Values = {
@@ -348,7 +349,7 @@ export function blankForm(cfg: AppConfig, values: Values): Values {
     face_override: '',
     negative: defaults(cfg).negative,
   }
-  for (const b of Object.keys(cfg.builders)) v = applyBuilder(cfg.builders, b, v, {})
+  for (const b of Object.keys(cfg.builders)) v = applyBuilder(cfg.builders, b, v, { [NO_BASE]: '1' })
   return v
 }
 

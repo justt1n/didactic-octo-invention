@@ -326,7 +326,9 @@ test('blankForm empties every prompt and puts the default negative back, keeping
   const d = defaults(cfg)
   const used = { ...d, characterName: 'A', outfitName: 'B', negative: 'x', prompt_override: 'hand', 'b.scene.place': 'lake', seed: 7, variation: 3 }
   const v = blankForm(cfg, used)
-  for (const bd of Object.values(cfg.builders)) expect(v[bd.target]).toBe(bd.base ?? '')
-  expect(Object.keys(v).filter((k) => k.startsWith('b.'))).toEqual([])
+  for (const bd of Object.values(cfg.builders)) expect(v[bd.target]).toBe('')
+  // the base stays off when something is picked or typed afterwards
+  const picked = applyBuilder(cfg.builders, 'character', v, { ...builderState(cfg.builders, 'character', v), extra: 'red eyes' })
+  expect(picked.character).toBe('red eyes')
   expect(v).toMatchObject({ characterName: '', outfitName: '', prompt_override: '', negative: d.negative, seed: 7, variation: 3, model: d.model })
 })
