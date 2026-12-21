@@ -90,27 +90,43 @@ Input: hồ sen, vách núi, biển mây, cung điện
 Output: lotus pond, cliff, sea of clouds, palace
 
 Input: """
+LLM_FULL = """You write the prompt for an anime / 2.5D xianxia image model (SDXL, Illustrious) from a description in Vietnamese or English.
+Rules:
+- Output one line of comma-separated English Danbooru-style tags, 15 to 35 tags, nothing else.
+- Start with the number of women: 1girl, 2girls or 3girls (adult women only, at most 3). "solo" only goes with 1girl.
+- Then hair, eyes, expression, then clothes and accessories, then pose and action, then place, weather, light, time of day, then the framing (full body, cowboy shot, upper body).
+- Follow the description; fill in only what it leaves open, in a way that fits it (a xianxia fairy wears hanfu, a city girl wears modern clothes).
+- Skin is fair or light; never tan, dark, pale white or glossy skin.
+- No quality or style tags (masterpiece, best quality, anime style); those are added elsewhere.
+
+Examples:
+Input: tiên nữ tóc trắng ngồi trên tảng đá cạnh thác nước, ngoái đầu nhìn lại, ánh trăng
+Output: 1girl, solo, long white hair, hair ornament, blue eyes, gentle smile, white hanfu, flowing sleeves, jade hairpin, sitting on rock, looking back, over shoulder, waterfall, mist, moonlight, night, full body
+Input: hai cô gái đứng dưới mưa ở thành phố đêm, một người cầm ô
+Output: 2girls, long black hair, short brown hair, brown eyes, smile, black hoodie, white coat, holding umbrella, standing side by side, rain, city street, neon lights, night, reflections on wet ground, cowboy shot
+
+Input: """
 _llm = {}
 _llm_lock = asyncio.Lock()
 
 
-def _write_tags(text):
-    """Qwen3 4B (4-bit MLX, ~1 s on Apple Silicon) turns a Vietnamese scene description into English tags."""
+def _write_tags(text, full=False):
+    """Qwen3 4B (4-bit MLX, 1-2 s on Apple Silicon) turns a Vietnamese description into English tags: the scene only, or (full) the whole image."""
     from mlx_lm import generate, load
     from mlx_lm.sample_utils import make_sampler
 
     if "model" not in _llm:
         _llm["model"], _llm["tok"] = load(os.path.join(folder_paths.models_dir, "LLM", LLM_NAME))
     tok = _llm["tok"]
-    prompt = tok.apply_chat_template([{"role": "user", "content": LLM_INSTR + text}], add_generation_prompt=True, tokenize=False)
-    out = generate(_llm["model"], tok, prompt, max_tokens=160, sampler=make_sampler(temp=0.6, top_p=0.95, top_k=20))
+    prompt = tok.apply_chat_template([{"role": "user", "content": (LLM_FULL if full else LLM_INSTR) + text}], add_generation_prompt=True, tokenize=False)
+    out = generate(_llm["model"], tok, prompt, max_tokens=240, sampler=make_sampler(temp=0.7 if full else 0.6, top_p=0.95, top_k=20))
     line = next((s.strip() for s in out.splitlines() if s.strip()), "")
     return line.removeprefix("Output:").strip().rstrip(".")
 
 
 @routes.post("/xianxia/tags")
 async def tags(request):
-    """Scene description (Vietnamese or mixed) → English tags for the Tạo ảnh box."""
+    """Description (Vietnamese or mixed) → English tags: the scene for Tạo ảnh's box, or with "full" the whole prompt (Tạo bằng AI)."""
     try:
         body = await request.json()
     except ValueError:
@@ -122,7 +138,7 @@ async def tags(request):
         return web.json_response({"error": f"Chưa có model data/models/LLM/{LLM_NAME} (tải: hf download mlx-community/{LLM_NAME})"}, status=501)
     try:
         async with _llm_lock:
-            out = await asyncio.to_thread(_write_tags, text.strip())
+            out = await asyncio.to_thread(_write_tags, text.strip(), body.get("mode") == "full")
     except ImportError:
         return web.json_response({"error": "Chưa cài mlx-lm (chỉ chạy trên Mac Apple Silicon): pip install mlx-lm"}, status=501)
     return web.json_response({"tags": out})

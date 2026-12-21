@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { Brush, Dices, Heart, ImageUp, Images, Maximize, PanelLeftClose, Shuffle, Settings2, Sparkles, UsersRound, Workflow } from 'lucide-react'
+import { Bot, Brush, Dices, Heart, ImageUp, Images, Maximize, PanelLeftClose, Shuffle, Settings2, Sparkles, UsersRound, Workflow } from 'lucide-react'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Toaster } from '@/components/ui/sonner'
 import { CharactersComposer } from '@/components/CharactersComposer'
@@ -9,7 +9,7 @@ import { PreviewContext, TagEditContext, type Previews, type TagEdit } from '@/c
 import { ComfyPage } from '@/components/ComfyPage'
 import { EditPage, type EditSource } from '@/components/EditPage'
 import { randomVariation } from '@/components/FieldRenderer'
-import { NaturalPage } from '@/components/NaturalPage'
+import { AiPage } from '@/components/AiPage'
 import { RandomPage } from '@/components/RandomPage'
 import { ExternalImages, SourceChoices, SourceInPanel, type ImageSource } from '@/components/SourcePicker'
 import { ExternalDrop, ExternalGrid, type ExternalTool } from '@/components/ExternalPage'
@@ -68,10 +68,9 @@ import {
   applyBuilder,
   applyStep,
   buildPrompt,
+  AI,
+  blankForm,
   NATURAL,
-  engineOf,
-  naturalDefaults,
-  type Engine,
   builderState,
   compose,
   defaults,
@@ -114,24 +113,24 @@ const NO_INPUTS: Values = {
 const FORM_KEY = 'xianxia.form.v3'
 // presentation only
 const UI_KEY = 'xianxia.ui'
-type View = 'studio' | 'natural' | 'random' | 'characters' | 'edit' | 'upscale' | 'vary' | 'external' | 'library' | 'settings' | 'comfy'
+type View = 'studio' | 'ai' | 'random' | 'characters' | 'edit' | 'upscale' | 'vary' | 'external' | 'library' | 'settings' | 'comfy'
 type Ui = {
   view: View
   layout?: Layout
   charTab: 'face' | 'wardrobe'
   grid: GridSize
   random?: Values
-  /** Mô tả tự nhiên forms, one per engine (its own fields, app.json natural / anima), and the engine shown */
-  natural?: Values
-  anima?: Values
-  engine?: Engine
+  /** Tạo bằng AI's form: description, the AI-written tags, model and sampling settings */
+  ai?: Values
   library?: LibraryFilter
 }
 
 function readUi(): Ui {
   const fallback: Ui = { view: 'studio', charTab: 'face', grid: 'm' }
   try {
-    return { ...fallback, ...JSON.parse(localStorage.getItem(UI_KEY) ?? '{}') }
+    const ui: Ui = { ...fallback, ...JSON.parse(localStorage.getItem(UI_KEY) ?? '{}') }
+    // Mô tả tự nhiên's slot is Tạo bằng AI now
+    return (ui.view as string) === 'natural' ? { ...ui, view: 'ai' } : ui
   } catch {
     return fallback
   }
@@ -879,8 +878,9 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
   const randoms = jobs.filter((j) => j.params.step === 'random' && shown(j))
   const upscales = jobs.filter((j) => j.params.step === 'upscale' && shown(j))
   const variations = jobs.filter((j) => j.params.step === 'vary' && shown(j))
-  const naturals = jobs.filter((j) => j.params.step === NATURAL && shown(j))
-  const engine: Engine = ui.engine && cfg[ui.engine] ? ui.engine : 'natural'
+  const ais = jobs.filter((j) => j.params.step === AI && shown(j))
+  // starts from Tạo ảnh's model and sampling settings, emptied of character, outfit and scene
+  const aiVals: Values = ui.ai ?? { ...blankForm(cfg, values), count: 1 }
   // the Ngẫu nhiên tab keeps its own reveal settings + count, starting from the studio's
   const randomVals: Values = ui.random ?? {
     level: values.level,
@@ -947,10 +947,14 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
     return true
   }
   const reuse = (p: Values) => {
-    if (p.step === NATURAL) {
-      const e = engineOf(p)
-      setUi({ view: 'natural', engine: e, [e]: { ...naturalDefaults(cfg, e), ...p } })
-      return toast.success('Đã nạp thông số vào Mô tả tự nhiên')
+    // an old Mô tả tự nhiên image (Z-Image / Anima, gone): its sentence becomes the description
+    if (p.step === AI || p.step === NATURAL) {
+      const desc = String(p.step === AI ? (p.ai_prompt ?? '') : (p.prompt ?? ''))
+      setUi({
+        view: 'ai',
+        ai: p.step === AI ? { ...aiVals, ...reuseForm(cfg, p), ai_from: desc, count: aiVals.count } : { ...aiVals, ai_prompt: desc, ai_tags: '' },
+      })
+      return toast.success('Đã nạp vào Tạo bằng AI')
     }
     setValues(reuseForm(cfg, p))
     const face = p.step === 'character'
@@ -999,7 +1003,7 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
   type NavEntry = [View, React.ReactNode, string, React.ReactNode?]
   const nav: NavEntry[] = [
     ['studio', <Sparkles className={icon} aria-hidden />, 'Tạo ảnh', queue > 0 ? `${queue} chờ` : undefined],
-    // Mô tả tự nhiên (Z-Image / Anima) is hidden: too slow on the M1 Pro. The view still opens from Dùng lại on its old images.
+    ['ai', <Bot className={icon} aria-hidden />, 'Tạo bằng AI'],
     ['random', <Dices className={icon} aria-hidden />, 'Ngẫu nhiên'],
     ['characters', <UsersRound className={icon} aria-hidden />, 'Nhân vật', chars.length],
     ['edit', <Brush className={icon} aria-hidden />, 'Sửa ảnh'],
@@ -1180,28 +1184,20 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
         />
       ),
     },
-    natural: {
-      title: 'Mô tả tự nhiên',
+    ai: {
+      title: 'Tạo bằng AI',
       controls: (
-        <NaturalPage
-          cfg={cfg}
-          engine={engine}
-          // the description carries over to the other engine; everything else stays per engine
-          setEngine={(e) => setUi({ engine: e, [e]: { ...ui[e], prompt: ui[engine]?.prompt ?? '' } })}
-          values={{ ...naturalDefaults(cfg, engine), ...ui[engine] }}
-          setValues={(v) => setUi({ [engine]: v })}
-          onGenerate={(b) => void enqueue(b)}
-        />
+        <AiPage cfg={cfg} values={aiVals} setValues={(v) => setUi({ ai: v })} onGenerate={(b) => void enqueue(b.map((v) => ({ ...v, ...NO_INPUTS })))} />
       ),
       results: (
         <ResultGrid
           {...grid}
-          jobs={naturals}
-          caption={(j) => String(j.params.prompt ?? '').slice(0, 80)}
+          jobs={ais}
+          caption={(j) => String(j.params.ai_prompt ?? '').slice(0, 80)}
           onOpen={(j) => setOpen(j.images[0])}
           onFinish={(j) => finish(j.params, j.images[0])}
           onReuse={(j) => reuse(j.params)}
-          empty="Chưa có ảnh nào. Viết mô tả ở trên rồi bấm Tạo ảnh."
+          empty="Chưa có ảnh nào. Tả bức ảnh ở trên rồi bấm Tạo ảnh."
         />
       ),
     },

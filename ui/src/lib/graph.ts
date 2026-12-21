@@ -543,3 +543,20 @@ export function inRunOrder(g: Graph, nodes: string[]): string[] {
   }
   return [...nodes].sort((a, b) => depth(a) - depth(b))
 }
+
+/** Tạo bằng AI's job step: the whole prompt comes from the model, the form only holds model and sampling settings. */
+export const AI = 'ai'
+
+/**
+ * Tạo bằng AI: an empty Tạo ảnh form (no character, outfit, scene picks) with the AI-written tags as its scene text.
+ * The leading head count ("2girls") sets the Số người field instead, so the template's "(1girl, solo)" doesn't fight it.
+ */
+export function aiForm(cfg: AppConfig, form: Values, tags: string): Values {
+  const n = /\b([1-3])girls?\b/.exec(tags)?.[1] ?? '1'
+  const scene = tags
+    .split(',')
+    .map((t) => t.trim())
+    .filter((t) => t && !/^(\d\+?girls?|solo|multiple girls)$/i.test(t))
+    .join(', ')
+  return { ...blankForm(cfg, form), scene, girls: cfg.fields.some((f) => f.id === 'girls') ? n : form.girls, step: AI, ai_tags: tags }
+}

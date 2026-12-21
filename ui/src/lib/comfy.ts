@@ -237,9 +237,12 @@ export async function revealOutput(file: string): Promise<void> {
   if (!res.ok) throw new ComfyError(`Không mở được thư mục ảnh (HTTP ${res.status})`)
 }
 
-/** A Vietnamese (or mixed) scene description → English tags, written by a small LLM on the machine running ComfyUI. */
-export async function writeTags(text: string): Promise<string> {
-  const res = await fetch('/xianxia/tags', { method: 'POST', body: JSON.stringify({ text }) })
+/**
+ * A Vietnamese (or mixed) description → English tags, written by a small LLM on the machine running ComfyUI: the scene
+ * only (Tạo ảnh's box), or 'full', the whole image (Tạo bằng AI).
+ */
+export async function writeTags(text: string, mode: 'scene' | 'full' = 'scene'): Promise<string> {
+  const res = await fetch('/xianxia/tags', { method: 'POST', body: JSON.stringify({ text, mode }) })
   const body = await res.json().catch(() => ({}))
   if (!res.ok || !body.tags) throw new ComfyError(body.error ?? `Không viết được tag (HTTP ${res.status})`)
   return body.tags

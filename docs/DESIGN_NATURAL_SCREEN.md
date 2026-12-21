@@ -1,7 +1,12 @@
 # Design: "Mô tả tự nhiên" (natural description) screen
 
-Status: **hidden from the menu** (2026-12-21): phase 1 skeleton built (Turbo and Anima engines), but Anima ran ~16 s/step at 832×1216 on the M1 Pro (bf16, DiT), too slow to use; model files deleted. To bring it back: restore the nav entry in `App.tsx`
-(`natural` view) and add the model files. A second image screen next to Tạo ảnh (create image) that runs Z-Image-Turbo from a
+Status: **retired** (2026-12-21): phase 1 skeleton built (Turbo and Anima engines), but Anima ran ~16 s/step at 832×1216
+on the M1 Pro (bf16, DiT), too slow to use; model files deleted. Its menu slot is now **Tạo bằng AI** (create with AI,
+`components/AiPage.tsx`): a local MLX LLM writes the SDXL prompt from a Vietnamese description. The Z-Image / Anima graph
+code (`buildNatural`, app.json `natural` / `anima`) is left in place, unused; old images' Dùng lại loads their sentence
+into Tạo bằng AI. Original design below.
+
+A second image screen next to Tạo ảnh (create image) that runs Z-Image-Turbo from a
 plain-sentence description instead of SDXL tags.
 
 ## Why a separate screen
