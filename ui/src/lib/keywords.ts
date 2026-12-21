@@ -100,6 +100,7 @@ export function sentenceToTags(text: string, known: string[] = []): string {
     .replace(START, ',$&')
     .split(/[,.;:!?\n]+/)
     .map((chunk) => {
+      // eslint-disable-next-line no-control-regex -- \u0000 marks a kept phrase
       const m = chunk.match(/\u0000(\d+)\u0000/)
       if (m) return kept[Number(m[1])]
       const words = chunk
