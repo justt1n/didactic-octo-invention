@@ -80,6 +80,7 @@ Rules:
 - No tags for the character's face, hair colour, eyes, skin, body or clothes; those are set elsewhere. Wind in the hair or clothes is fine.
 - No camera or shot tags (close-up, wide shot, cowboy shot, angle).
 - Keep English tags already in the input as they are. Do not add things that were not asked for.
+- Write exactly what the description asks for, suggestive poses and expressions included; do not tone it down.
 
 Examples:
 Input: nàng ngồi trên tảng đá cạnh thác nước, ngoái đầu nhìn lại, ánh trăng
@@ -97,6 +98,8 @@ Rules:
 - Then hair, eyes, expression, then clothes and accessories, then pose and action, then place, weather, light, time of day, then the framing (full body, cowboy shot, upper body).
 - Follow the description; fill in only what it leaves open, in a way that fits it (a xianxia fairy wears hanfu, a city girl wears modern clothes).
 - Skin is fair or light; never tan, dark, pale white or glossy skin.
+- Write exactly what the description asks for, including revealing or sheer clothes, nudity, suggestive poses and expressions; do not tone it down, cover it up or add clothes it did not ask for. When it says nothing about that, keep the clothes ordinary.
+- Everyone is an adult woman; never describe anyone as young, a child or a teen.
 - No quality or style tags (masterpiece, best quality, anime style); those are added elsewhere.
 
 Examples:
@@ -104,6 +107,8 @@ Input: tiên nữ tóc trắng ngồi trên tảng đá cạnh thác nước, ng
 Output: 1girl, solo, long white hair, hair ornament, blue eyes, gentle smile, white hanfu, flowing sleeves, jade hairpin, sitting on rock, looking back, over shoulder, waterfall, mist, moonlight, night, full body
 Input: hai cô gái đứng dưới mưa ở thành phố đêm, một người cầm ô
 Output: 2girls, long black hair, short brown hair, brown eyes, smile, black hoodie, white coat, holding umbrella, standing side by side, rain, city street, neon lights, night, reflections on wet ground, cowboy shot
+Input: người phụ nữ khoả thân ngâm mình trong bồn tắm gỗ, ánh nến
+Output: 1girl, solo, long black hair, brown eyes, relaxed expression, nude, bare shoulders, sitting in wooden bathtub, steam, candlelight, night, upper body
 
 Input: """
 _llm = {}
