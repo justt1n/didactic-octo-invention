@@ -203,6 +203,9 @@ def _arch(path, lora=False):
         return "flux"
     if has("joint_blocks"):
         return "sd3"
+    # Z-Image (Lumina 2 layout): refiner stacks around the main layers; also catches Lumina 2 itself
+    if has("noise_refiner.", "context_refiner."):
+        return "zimage"
     if not lora:
         if has("conditioner.embedders.1.model"):
             return "sdxl"
@@ -219,7 +222,7 @@ def _arch(path, lora=False):
 
 
 _arch_cache = {}
-FOLDERS = ("checkpoints", "loras", "vae")
+FOLDERS = ("checkpoints", "loras", "vae", "diffusion_models", "text_encoders")
 
 
 @routes.get("/xianxia/models")
@@ -235,6 +238,6 @@ async def models(request):
             continue
         key = (path, os.path.getmtime(path))
         if key not in _arch_cache:
-            _arch_cache[key] = "unknown" if folder == "vae" else _arch(path, lora=folder == "loras")
+            _arch_cache[key] = "unknown" if folder in ("vae", "text_encoders") else _arch(path, lora=folder == "loras")
         out.append({"name": name, "arch": _arch_cache[key], "size": os.path.getsize(path)})
     return web.json_response(out)

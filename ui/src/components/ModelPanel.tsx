@@ -15,8 +15,10 @@ const ARCH: Record<string, string> = {
   sd15: 'SD 1.5: không hợp model SDXL',
   flux: 'Flux: cần graph khác',
   sd3: 'SD3: cần graph khác',
+  zimage: 'Z-Image (màn Mô tả tự nhiên)',
 }
-const ok = (m: ModelInfo) => m.arch === 'sdxl' || m.arch === 'unknown'
+/** a file the field's graph can load: its family (default SDXL), or a file whose family is not known */
+const ok = (m: ModelInfo, family = 'sdxl') => family === 'any' || m.arch === family || m.arch === 'unknown'
 const gb = (n?: number) => (!n ? '' : n > 2 ** 30 ? ` · ${(n / 2 ** 30).toFixed(1)} GB` : ` · ${Math.round(n / 2 ** 20)} MB`)
 const selectCls = 'bg-background h-9 w-full min-w-0 rounded-md border px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
@@ -39,9 +41,9 @@ function Head({ f }: { f: Field }) {
   )
 }
 
-const FileOptions = ({ files, busy = [] }: { files: ModelInfo[]; busy?: string[] }) =>
+const FileOptions = ({ files, busy = [], family }: { files: ModelInfo[]; busy?: string[]; family?: string }) =>
   files.map((m) => (
-    <option key={m.name} value={m.name} disabled={!ok(m) || busy.includes(m.name)}>
+    <option key={m.name} value={m.name} disabled={!ok(m, family) || busy.includes(m.name)}>
       {m.name}
       {busy.includes(m.name) ? ' · đang dùng cho Tăng tốc' : ARCH[m.arch] ? ` · ${ARCH[m.arch]}` : ''}
       {gb(m.size)}
@@ -49,7 +51,7 @@ const FileOptions = ({ files, busy = [] }: { files: ModelInfo[]; busy?: string[]
   ))
 
 /** A file from a models folder. `empty` is the label for "none" when the field may stay blank. */
-function FileField({ f, value, onChange, empty }: { f: Field; value: string; onChange: (v: string) => void; empty?: string }) {
+export function FileField({ f, value, onChange, empty }: { f: Field; value: string; onChange: (v: string) => void; empty?: string }) {
   const files = useFiles(f.folder ?? 'checkpoints')
   const missing = !!files && !!value && !files.some((m) => m.name === value)
   return (
@@ -58,9 +60,9 @@ function FileField({ f, value, onChange, empty }: { f: Field; value: string; onC
       <select id={f.id} value={value} onChange={(e) => onChange(e.target.value)} className={selectCls}>
         {empty !== undefined && <option value="">{empty}</option>}
         {missing && <option value={value}>{value} (không thấy file)</option>}
-        {files && <FileOptions files={files} />}
+        {files && <FileOptions files={files} family={f.family} />}
       </select>
-      {missing && <p className="text-destructive text-xs">Không có file này trong models/{f.folder}: chọn file khác trước khi tạo ảnh.</p>}
+      {missing && <p className="text-destructive text-xs">Không có file này trong data/models/{f.folder}: bỏ file vào đó rồi mở lại trang, hoặc chọn file khác.</p>}
     </div>
   )
 }

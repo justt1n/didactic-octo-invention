@@ -2,7 +2,7 @@
 // graph with no link to a removed node: ComfyUI rejects those, and only at queue time.
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
-import { buildPrompt, defaults, type AppConfig, type Graph, type Values } from './graph'
+import { buildPrompt, defaults, naturalDefaults, type AppConfig, type Graph, type Values } from './graph'
 import { minorBlock, minorWordsIn } from './reveal'
 
 const cfg: AppConfig = JSON.parse(readFileSync(new URL('../../../app.json', import.meta.url), 'utf8'))
@@ -92,3 +92,9 @@ test.each([...MODES, { name: 'vary outside image', params: { ...VARY, outside: t
     }
   },
 )
+
+test('Mô tả tự nhiên (Z-Image) graph: no dangling link, no SDXL node', () => {
+  const g = buildPrompt(cfg, { ...naturalDefaults(cfg), prompt: 'A woman on a cliff' })
+  expect(danglingLinks(g)).toEqual([])
+  expect(Object.values(g).some((n) => n.class_type === 'CheckpointLoaderSimple')).toBe(false)
+})

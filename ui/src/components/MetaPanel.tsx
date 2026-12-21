@@ -13,6 +13,7 @@ const STEPS: Record<string, string> = {
   edit: 'Sửa ảnh',
   upscale: 'Phóng to',
   vary: 'Biến thể',
+  natural: 'Mô tả tự nhiên (Z-Image)',
 }
 const TOGGLES: [string, string][] = [
   ['hires', 'Hires'],
@@ -25,6 +26,7 @@ const TEXTS: [string, string][] = [
   ['outfit', 'Trang phục'],
   ['scene', 'Bối cảnh, hành động'],
   ['negative', 'Negative'],
+  ['prompt', 'Mô tả (câu văn)'],
   ['prompt_override', 'Prompt sửa tay'],
   ['face_override', 'Prompt mặt sửa tay'],
 ]
@@ -89,7 +91,7 @@ export function MetaPanel({ cfg, params, size }: { cfg: AppConfig; params: Value
         {step === 'edit' && <Row label="Sửa vùng tô" value={[p('edit_prompt') || '(vẽ lại)', `mức ${p('edit_denoise')}`].join(' · ')} copy />}
         {step === 'upscale' && <Row label="Phóng to" value={`${p('up_w')}×${p('up_h')} · ${p('up_model')} · chi tiết ${p('up_redraw') || 0}`} />}
         {step === 'vary' && <Row label="Biến thể" value={`mức khác ảnh gốc ${p('var_strength')}`} />}
-        <Row label="Model" value={[p('model'), p('vae') && `VAE ${p('vae')}`].filter(Boolean).join(' · ')} copy />
+        <Row label="Model" value={[p('model'), p('text_encoder'), p('vae') && `VAE ${p('vae')}`].filter(Boolean).join(' · ')} copy />
         <Row label="LoRA" value={loras} />
         <Row label="Seed" value={[p('seed'), p('variation') && p('variation') !== '0' ? `biến thể ${p('variation')}` : ''].filter(Boolean).join(' · ')} copy />
         <Row

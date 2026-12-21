@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { Brush, Dices, Heart, ImageUp, Images, Maximize, PanelLeftClose, Shuffle, Settings2, Sparkles, UsersRound, Workflow } from 'lucide-react'
+import { Brush, Dices, Heart, ImageUp, Images, Maximize, PanelLeftClose, PenLine, Shuffle, Settings2, Sparkles, UsersRound, Workflow } from 'lucide-react'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Toaster } from '@/components/ui/sonner'
 import { CharactersComposer } from '@/components/CharactersComposer'
@@ -9,6 +9,7 @@ import { PreviewContext, TagEditContext, type Previews, type TagEdit } from '@/c
 import { ComfyPage } from '@/components/ComfyPage'
 import { EditPage, type EditSource } from '@/components/EditPage'
 import { randomVariation } from '@/components/FieldRenderer'
+import { NaturalPage } from '@/components/NaturalPage'
 import { RandomPage } from '@/components/RandomPage'
 import { ExternalImages, SourceChoices, SourceInPanel, type ImageSource } from '@/components/SourcePicker'
 import { ExternalDrop, ExternalGrid, type ExternalTool } from '@/components/ExternalPage'
@@ -66,6 +67,8 @@ import {
   applyBuilder,
   applyStep,
   buildPrompt,
+  NATURAL,
+  naturalDefaults,
   builderState,
   compose,
   defaults,
@@ -105,13 +108,15 @@ const NO_INPUTS: Values = {
 const FORM_KEY = 'xianxia.form.v3'
 // presentation only
 const UI_KEY = 'xianxia.ui'
-type View = 'studio' | 'random' | 'characters' | 'edit' | 'upscale' | 'vary' | 'external' | 'library' | 'settings' | 'comfy'
+type View = 'studio' | 'natural' | 'random' | 'characters' | 'edit' | 'upscale' | 'vary' | 'external' | 'library' | 'settings' | 'comfy'
 type Ui = {
   view: View
   layout?: Layout
   charTab: 'face' | 'wardrobe'
   grid: GridSize
   random?: Values
+  /** Mô tả tự nhiên form (its own fields, app.json natural) */
+  natural?: Values
   library?: LibraryFilter
 }
 
@@ -146,7 +151,8 @@ function restoreForm(cfg: AppConfig): Values {
 }
 
 /** An image tab's source: one whose params say it came from outside the app is treated as such (params null). */
-const inside = <T extends ImageSource | null>(s: T): T => (s?.params?.outside ? ({ ...s, params: null } as T) : s)
+// a Z-Image (Mô tả tự nhiên) image has no SDXL prompt: the image tools treat it like one from outside
+const inside = <T extends ImageSource | null>(s: T): T => (s?.params?.outside || s?.params?.step === NATURAL ? ({ ...s, params: null } as T) : s)
 
 /** Seconds per random image by mode (measured on the M1 Pro, REVIEW.md section 5), for the batch estimate. */
 // Ngẫu nhiên tab ETA per image, measured on the M1 Pro with --use-pytorch-cross-attention and the random hires ×1.3
@@ -856,6 +862,7 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
   const randoms = jobs.filter((j) => j.params.step === 'random' && shown(j))
   const upscales = jobs.filter((j) => j.params.step === 'upscale' && shown(j))
   const variations = jobs.filter((j) => j.params.step === 'vary' && shown(j))
+  const naturals = jobs.filter((j) => j.params.step === NATURAL && shown(j))
   // the Ngẫu nhiên tab keeps its own reveal settings + count, starting from the studio's
   const randomVals: Values = ui.random ?? {
     level: values.level,
@@ -907,6 +914,10 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
   const dismiss = (job: Job) => setJobs((js) => js.filter((j) => j.id !== job.id))
   // "Dùng lại" lands on the page that makes this kind of image, with the form it will really send
   const reuse = (p: Values) => {
+    if (p.step === NATURAL) {
+      setUi({ view: 'natural', natural: { ...naturalDefaults(cfg), ...p } })
+      return toast.success('Đã nạp thông số vào Mô tả tự nhiên')
+    }
     setValues(reuseForm(cfg, p))
     const face = p.step === 'character'
     if (face || p.step === 'wardrobe') setUi({ view: 'characters', charTab: face ? 'face' : 'wardrobe' })
@@ -954,6 +965,7 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
   type NavEntry = [View, React.ReactNode, string, React.ReactNode?]
   const nav: NavEntry[] = [
     ['studio', <Sparkles className={icon} aria-hidden />, 'Tạo ảnh', queue > 0 ? `${queue} chờ` : undefined],
+    ...(cfg.natural ? [['natural', <PenLine className={icon} aria-hidden />, 'Mô tả tự nhiên'] as NavEntry] : []),
     ['random', <Dices className={icon} aria-hidden />, 'Ngẫu nhiên'],
     ['characters', <UsersRound className={icon} aria-hidden />, 'Nhân vật', chars.length],
     ['edit', <Brush className={icon} aria-hidden />, 'Sửa ảnh'],
@@ -1130,6 +1142,23 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
           onFinish={(j) => finish(j.params, j.images[0])}
           onReuse={(j) => reuse(j.params)}
           empty="Chưa có ảnh nào. Gõ mô tả ở trên rồi bấm Tạo ảnh. Rê chuột lên ảnh để hoàn thiện, dùng lại hoặc yêu thích."
+        />
+      ),
+    },
+    natural: {
+      title: 'Mô tả tự nhiên',
+      controls: (
+        <NaturalPage cfg={cfg} values={{ ...naturalDefaults(cfg), ...ui.natural }} setValues={(v) => setUi({ natural: v })} onGenerate={(b) => void enqueue(b)} />
+      ),
+      results: (
+        <ResultGrid
+          {...grid}
+          jobs={naturals}
+          caption={(j) => String(j.params.prompt ?? '').slice(0, 80)}
+          onOpen={(j) => setOpen(j.images[0])}
+          onFinish={(j) => finish(j.params, j.images[0])}
+          onReuse={(j) => reuse(j.params)}
+          empty="Chưa có ảnh nào. Viết mô tả ở trên rồi bấm Tạo ảnh."
         />
       ),
     },

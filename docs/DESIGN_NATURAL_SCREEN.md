@@ -1,6 +1,7 @@
 # Design: "Mô tả tự nhiên" (natural description) screen
 
-Status: **design, not built**. A second image screen next to Tạo ảnh (create image) that runs Z-Image-Turbo from a
+Status: **phase 1 skeleton built** (Turbo, no reveal slider, English prompts); waiting for the model files and the phase 0
+measurements. A second image screen next to Tạo ảnh (create image) that runs Z-Image-Turbo from a
 plain-sentence description instead of SDXL tags.
 
 ## Why a separate screen

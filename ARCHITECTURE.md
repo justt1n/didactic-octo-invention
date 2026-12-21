@@ -12,7 +12,7 @@ The blocks between `<!-- gen:… -->` markers are generated from the code (`app.
 flowchart LR
   subgraph app["Tiên Hiệp Studio · this repo (standalone app)"]
     subgraph web["Web UI · ui/ (prebuilt in ui/dist, runs in the browser)"]
-      tabs["Tabs<br/>studio · random · characters · edit · upscale · vary · external · library · settings · comfy"]
+      tabs["Tabs<br/>studio · natural · random · characters · edit · upscale · vary · external · library · settings · comfy"]
       build["buildPrompt · lib/graph.ts<br/>form → API graph<br/>guardGraph filters blocked words"]
     end
     routes["Server plugin · __init__.py<br/>loaded by ComfyUI at start<br/>GET /xianxia<br/>GET /xianxia/<br/>GET /xianxia/app.json<br/>GET /xianxia/minor_words.json<br/>POST /xianxia/reveal<br/>POST /xianxia/delete<br/>GET /xianxia/meta<br/>GET /xianxia/progress<br/>GET /xianxia/models"]

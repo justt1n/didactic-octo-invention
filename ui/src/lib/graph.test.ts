@@ -11,6 +11,7 @@ import {
   compose,
   defaults,
   mergeStoredForm,
+  naturalDefaults,
   editableFields,
   inRunOrder,
   withDefaults,
@@ -359,4 +360,16 @@ test('quality tags follow the model branch: auto by file name, Illustrious text 
   expect(pos({ model: 'juggernautXL_v9.safetensors', quality: 'illustrious' })[0]).toContain('absurdres')
   // candid face fix keeps the branch tags
   expect(pos({ model: 'x_pony.safetensors', 'toggle.candid': true })[1]).toMatch(/^score_9, score_8_up/)
+})
+
+test('Mô tả tự nhiên fills the Z-Image graph, appends the adult sentence and strips minor words', () => {
+  const v = { ...naturalDefaults(cfg), prompt: 'A woman on a misty cliff', seed: 5, size: 'square', steps: 10 }
+  const g = buildPrompt(cfg, v)
+  expect(g['203'].inputs.text).toBe('A woman on a misty cliff. Every person in the image is an adult.')
+  expect(g['208'].inputs).toMatchObject({ seed: 5, steps: 10, cfg: 1, sampler_name: 'res_multistep' })
+  expect(g['205'].inputs).toMatchObject({ width: 1024, height: 1024 })
+  expect(g['201'].inputs.unet_name).toBe('z_image_turbo_bf16.safetensors')
+  expect(String(buildPrompt(cfg, { ...v, prompt: 'A loli on a cliff.' })['203'].inputs.text)).not.toMatch(/loli/i)
+  // an SDXL form is untouched by the natural section
+  expect(buildPrompt(cfg, defaults(cfg))['201']).toBeUndefined()
 })

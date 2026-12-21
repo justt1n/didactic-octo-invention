@@ -31,6 +31,8 @@ export type Field = {
   /** slider plus a number box that may go past min/max */
   free?: boolean
   targets?: string[]
+  /** file fields: model family the file must be (`_arch` in __init__.py); 'any' skips the check; default sdxl */
+  family?: string
   /**
    * `negative`: added to the negative prompt while the option is picked (1 girl: no "multiple girls").
    * `match`: words of the model file name that pick the option when the field is "auto" (field quality).
@@ -75,7 +77,12 @@ export type AppConfig = {
   steps: Record<StepId, { label: string; candidates?: number; values: Values; toggles: Record<string, boolean> }>
   builders: Record<string, Builder>
   workflow: Graph
+  /** Mô tả tự nhiên screen: Z-Image graph filled from its own fields; `locked` is always appended to the prompt */
+  natural?: { workflow: Graph; fields: Field[]; locked: { target: string; text: string } }
 }
+
+/** `step` of a Mô tả tự nhiên job: buildPrompt fills `natural.workflow` instead of the SDXL one */
+export const NATURAL = 'natural'
 
 export type StepId = 'character' | 'wardrobe' | 'scene'
 
@@ -248,14 +255,9 @@ function bypass(g: Graph, node: string, input: string) {
 }
 
 /** Fill the template graph from form values. Fields pointing at removed nodes are skipped. */
-export function buildPrompt(cfg: AppConfig, values: Values): Graph {
-  const g: Graph = structuredClone(cfg.workflow)
-  // finishing a draft feeds it into the hires pass: with hires off that pass is gone and its links dangle
-  if (values.draft_image) values = { ...values, 'toggle.hires': true }
-  const negs = cfg.fields.flatMap((f) => optionOf(f, values)?.negative ?? [])
-  if (negs.length)
-    values = { ...values, negative: [values.negative ?? cfg.fields.find((f) => f.id === 'negative')?.default, ...negs].filter(Boolean).join(', ') }
-  for (const f of cfg.fields) {
+/** Write form values into a graph through each field's `targets` / option `set`. */
+function fillFields(g: Graph, fields: Field[], values: Values) {
+  for (const f of fields) {
     const v = values[f.id] ?? f.default
     if (f.type === 'select') {
       for (const [t, x] of Object.entries(optionOf(f, values)?.set ?? {})) set(g, t, x)
@@ -269,6 +271,35 @@ export function buildPrompt(cfg: AppConfig, values: Values): Graph {
       for (const t of f.targets ?? []) set(g, t, n)
     }
   }
+}
+
+/** Form of the Mô tả tự nhiên screen with every field at its default. */
+export const naturalDefaults = (cfg: AppConfig): Values => ({
+  ...Object.fromEntries((cfg.natural?.fields ?? []).map((f) => [f.id, f.default])),
+  step: NATURAL,
+})
+
+/** The Z-Image graph: fields, then the locked adult sentence, then guardGraph like every job. */
+function buildNatural(cfg: AppConfig, values: Values): Graph {
+  const n = cfg.natural!
+  const g: Graph = structuredClone(n.workflow)
+  fillFields(g, n.fields, values)
+  const [node, input] = n.locked.target.split('.')
+  const text = String(g[node]?.inputs[input] ?? '').trim()
+  if (g[node]) g[node].inputs[input] = [text, n.locked.text].filter(Boolean).join(text && !/[.!?]$/.test(text) ? '. ' : ' ')
+  guardGraph(g)
+  return g
+}
+
+export function buildPrompt(cfg: AppConfig, values: Values): Graph {
+  if (values.step === NATURAL && cfg.natural) return buildNatural(cfg, values)
+  const g: Graph = structuredClone(cfg.workflow)
+  // finishing a draft feeds it into the hires pass: with hires off that pass is gone and its links dangle
+  if (values.draft_image) values = { ...values, 'toggle.hires': true }
+  const negs = cfg.fields.flatMap((f) => optionOf(f, values)?.negative ?? [])
+  if (negs.length)
+    values = { ...values, negative: [values.negative ?? cfg.fields.find((f) => f.id === 'negative')?.default, ...negs].filter(Boolean).join(', ') }
+  fillFields(g, cfg.fields, values)
   for (const t of cfg.toggles) {
     if (toggleOn(t, values)) {
       for (const [target, v] of Object.entries(t.on?.set ?? {})) set(g, target, v)

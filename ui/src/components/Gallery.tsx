@@ -51,6 +51,7 @@ const STEP_FILTERS = [
   ['wardrobe', 'Tủ đồ'],
   ['scene', 'Phối cảnh'],
   ['random', 'Ngẫu nhiên'],
+  ['natural', 'Mô tả tự nhiên'],
   ['upscale', 'Phóng to'],
   ['vary', 'Biến thể'],
   ['edit', 'Đã sửa'],
