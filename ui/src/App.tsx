@@ -1159,7 +1159,12 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
     natural: {
       title: 'Mô tả tự nhiên',
       controls: (
-        <NaturalPage cfg={cfg} values={{ ...naturalDefaults(cfg), ...ui.natural }} setValues={(v) => setUi({ natural: v })} onGenerate={(b) => void enqueue(b)} />
+        <NaturalPage
+          cfg={cfg}
+          values={{ ...naturalDefaults(cfg), ...ui.natural }}
+          setValues={(v) => setUi({ natural: v })}
+          onGenerate={(b) => void enqueue(b)}
+        />
       ),
       results: (
         <ResultGrid
@@ -1334,6 +1339,7 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
         cfg={cfg}
         files={files}
         meta={meta}
+        bytes={Object.fromEntries(Object.entries(pngMeta).map(([f, m]) => [f, m.bytes ?? 0]))}
         favorites={favs}
         onFavorite={toggleFavorite}
         onFavoriteMany={favoriteMany}

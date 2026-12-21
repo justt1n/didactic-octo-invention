@@ -21,6 +21,8 @@ type Props = {
   meta: Record<string, Values>
   /** when each file was made (ms), from the history; older files have none */
   times: Record<string, number>
+  /** file sizes on disk, from the server's PNG scan (images newer than the last scan have none yet) */
+  bytes?: Record<string, number>
   favorites: string[]
   onFavorite: (file: string) => void
   /** star (on) or unstar several images */
@@ -61,6 +63,12 @@ const STEP_LABEL: Record<string, string> = Object.fromEntries(STEP_FILTERS)
 const ANY = '__any__'
 /** row height per size: rows are justified, every image keeps its own ratio (no crop) */
 const ROW: Record<GridSize, number> = { s: 130, m: 190, l: 290 }
+/** 1 234 567 890 → "1,1 GB" */
+const fmtBytes = (n: number) => {
+  const [v, unit] = n >= 1024 ** 3 ? [n / 1024 ** 3, 'GB'] : [n / 1024 ** 2, 'MB']
+  return `${v.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} ${unit}`
+}
+
 const SIZES: [GridSize, string][] = [
   ['s', 'Nhỏ'],
   ['m', 'Vừa'],
@@ -80,7 +88,9 @@ function dayLabel(t: number | undefined) {
 }
 
 export function Gallery(p: Props) {
-  const { cfg, files, meta, times, favorites, onFavorite, onFavoriteMany, onDelete, setOpen, grid = true, filter, setFilter } = p
+  const { cfg, files, meta, times, bytes, favorites, onFavorite, onFavoriteMany, onDelete, setOpen, grid = true, filter, setFilter } = p
+  // a server older than the size field sends none: no total rather than "0 MB"
+  const total = files.reduce((sum, f) => sum + (bytes?.[f] ?? 0), 0)
   const step = (STEP_FILTERS.some(([id]) => id === filter?.step) ? filter!.step : 'all') as StepFilter
   const names = [
     ...new Set(
@@ -230,6 +240,11 @@ export function Gallery(p: Props) {
                 </button>
               )
             })}
+            {total > 0 && (
+              <span className="text-muted-foreground ml-auto self-center text-sm tabular-nums" title="Dung lượng ảnh trong thư mục output trên máy">
+                {files.length} ảnh · {fmtBytes(total)}
+              </span>
+            )}
           </div>
 
           {shown.length === 0 ? (

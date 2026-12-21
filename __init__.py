@@ -127,17 +127,18 @@ def _scan_meta():
     for e in os.scandir(folder_paths.get_output_directory()):
         if not (e.name.startswith(prefix) and e.name.endswith(".png") and e.is_file()):
             continue
-        mtime = e.stat().st_mtime
+        st = e.stat()
+        mtime = st.st_mtime
         hit = _meta_cache.get(e.name)
         if not hit or hit[0] != mtime:
             hit = _meta_cache[e.name] = (mtime, _png_params(e.path))
-        result[e.name] = {"params": hit[1], "at": int(mtime * 1000)}
+        result[e.name] = {"params": hit[1], "at": int(mtime * 1000), "bytes": st.st_size}
     return result
 
 
 @routes.get("/xianxia/meta")
 async def meta(request):
-    """Params (from the PNG itself) and file time of every app image in output/: the library filters images older than
+    """Params (from the PNG itself), file time and size of every app image in output/: the library filters images older than
     the history keeps, or copied in from another machine, by these."""
     return web.json_response(await asyncio.to_thread(_scan_meta))
 

@@ -244,7 +244,7 @@ export async function deleteOutputs(files: string[]): Promise<string[]> {
 }
 
 /** Params and file time (ms) of every app PNG, read from the PNGs by the server: covers images the history no longer holds. */
-export type PngMeta = Record<string, { params: Values | null; at: number }>
+export type PngMeta = Record<string, { params: Values | null; at: number; bytes?: number }>
 export async function listMeta(): Promise<PngMeta> {
   const res = await fetch('/xianxia/meta')
   if (!res.ok) throw new ComfyError(`Không đọc được metadata ảnh (HTTP ${res.status})`)
