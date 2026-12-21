@@ -29,6 +29,7 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { BuilderPanel } from '@/components/BuilderPanel'
+import { useClashConfirm } from '@/components/ClashConfirm'
 import { Chip, Composer, LevelPicker, MenuLabel, Option, RunButton, Tile, TileGrid } from '@/components/Controls'
 import { FieldRenderer, randomVariation } from '@/components/FieldRenderer'
 import { ModelPanel } from '@/components/ModelPanel'
@@ -90,6 +91,7 @@ const pickedLabels = (cfg: AppConfig, b: string, values: Values, extra = true) =
 export function StudioComposer({ cfg, values, setValues, onGenerate, chars, onManage, sceneFile, editTier, graphOf }: Props) {
   const [count, setCount] = useState(1)
   const [locked, setLocked] = useState(false)
+  const clashAsk = useClashConfirm(cfg)
   // the one settings tile whose panel is open
   const [tile, setTile] = useState<string | null>(null)
   const [review, setReview] = useState(false)
@@ -133,8 +135,14 @@ export function StudioComposer({ cfg, values, setValues, onGenerate, chars, onMa
     // saved as a picked outfit, so Dùng lại brings back that exact outfit
     const one = randomState(cfg, 'outfit')
     const dress = (v: Values) => applyBuilder(cfg.builders, 'outfit', { ...v, outfitName: '', randomOutfit: false }, levels ? one : randomState(cfg, 'outfit'))
-    const varied = values.diverse ? batch.map((v) => diversify(cfg, v)) : batch
-    onGenerate(randomOutfit ? varied.map(dress) : varied)
+    const make = (v: Values) => {
+      const x = values.diverse ? diversify(cfg, v) : v
+      return randomOutfit ? dress(x) : x
+    }
+    const made = batch.map(make)
+    // semi-random: a drawn clashing pair asks first; pairs the user set up are only the warning line
+    if (!values.diverse) return onGenerate(made)
+    void clashAsk.ask(made, (i) => make(batch[i]), clash).then((b) => b && onGenerate(b))
   }
 
   // ---- the description box: tags the rest of the form already sends, and face tags that would override the character
@@ -322,6 +330,7 @@ export function StudioComposer({ cfg, values, setValues, onGenerate, chars, onMa
         </div>
       </Composer>
 
+      {clashAsk.dialog}
       <Dialog open={review} onOpenChange={setReview}>
         <DialogContent
           className="max-h-[90vh] overflow-y-auto sm:max-w-3xl"

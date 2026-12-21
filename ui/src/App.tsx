@@ -4,6 +4,7 @@ import { Brush, Dices, Heart, ImageUp, Images, Maximize, PanelLeftClose, Shuffle
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Toaster } from '@/components/ui/sonner'
 import { CharactersComposer } from '@/components/CharactersComposer'
+import { useClashConfirm } from '@/components/ClashConfirm'
 import { PreviewContext, TagEditContext, type Previews, type TagEdit } from '@/components/BuilderPanel'
 import { ComfyPage } from '@/components/ComfyPage'
 import { EditPage, type EditSource } from '@/components/EditPage'
@@ -323,6 +324,7 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
   const removed = useRef(new Set<string>())
   // bumped when params change without the done set changing (character renamed)
   const [historyRev, setHistoryRev] = useState(0)
+  const clashAsk = useClashConfirm(cfg)
   useEffect(() => {
     if (!historyLoaded) return
     saveHistory(
@@ -866,23 +868,24 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
   const randomChar = chars.find((x) => x.name === randomVals.char)
   const randomFixed = fixedForm(cfg, randomVals)
   const randomSettled = tagSet(promptsOf(buildPrompt(cfg, randomChar ? withCharacter(cfg, randomFixed, randomChar) : randomFixed)).positive[0]?.text ?? '')
-  const generateRandom = (n: number) => {
+  const generateRandom = async (n: number) => {
     const c = chars.find((x) => x.name === randomVals.char)
     const toggles = Object.fromEntries(Object.entries(randomMode?.toggles ?? {}).map(([t, on]) => [`toggle.${t}`, on]))
-    return enqueue(
-      Array.from({ length: n }, () => {
-        const v = randomForm(cfg, randomVals)
-        // a saved character keeps its face (seed + description); only the layout varies
-        const form = c
-          ? {
-              ...withCharacter(cfg, v, c),
-              variation: randomVariation(),
-              random_caption: `${c.name} · ${v.random_caption}`,
-            }
-          : v
-        return { ...form, ...toggles, ...NO_INPUTS }
-      }),
-    )
+    const one = () => {
+      const v = randomForm(cfg, randomVals)
+      // a saved character keeps its face (seed + description); only the layout varies
+      const form = c
+        ? {
+            ...withCharacter(cfg, v, c),
+            variation: randomVariation(),
+            random_caption: `${c.name} · ${v.random_caption}`,
+          }
+        : v
+      return { ...form, ...toggles, ...NO_INPUTS }
+    }
+    // a drawn clashing pair asks first: send anyway, redraw those images, or cancel
+    const batch = await clashAsk.ask(Array.from({ length: n }, one), one)
+    if (batch) await enqueue(batch)
   }
   // favourite random drafts not finished (or being finished) yet
   const finishing = new Set(
@@ -1175,18 +1178,21 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
     random: {
       title: 'Ngẫu nhiên',
       controls: (
-        <RandomPage
-          editTier={editTier}
-          cfg={cfg}
-          chars={chars}
-          values={randomVals}
-          setValues={(v) => setUi({ random: v })}
-          onGenerate={generateRandom}
-          secondsPerImage={MODE_SECONDS[randomMode?.id ?? ''] ?? 0}
-          favDrafts={favDrafts.length}
-          onFinishFavorites={finishFavorites}
-          settled={randomSettled}
-        />
+        <>
+          {clashAsk.dialog}
+          <RandomPage
+            editTier={editTier}
+            cfg={cfg}
+            chars={chars}
+            values={randomVals}
+            setValues={(v) => setUi({ random: v })}
+            onGenerate={generateRandom}
+            secondsPerImage={MODE_SECONDS[randomMode?.id ?? ''] ?? 0}
+            favDrafts={favDrafts.length}
+            onFinishFavorites={finishFavorites}
+            settled={randomSettled}
+          />
+        </>
       ),
       results: (
         <ResultGrid
