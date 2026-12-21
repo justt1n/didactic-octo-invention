@@ -9,6 +9,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { toggleOn, type AppConfig, type Values } from '@/lib/graph'
 import { revealOf } from '@/lib/reveal'
+import type { TagMark } from '@/lib/prompt'
 
 /** Pill that opens a small menu. Children get `close` so picking an option shuts it. */
 export function Chip({
@@ -95,23 +96,49 @@ export function Composer({
   value,
   onChange,
   placeholder,
+  marks,
+  note,
   children,
 }: {
   value: string
   onChange: (v: string) => void
   placeholder: string
+  /** the text cut into pieces, highlighted behind the textarea (pieces must join back to `value`) */
+  marks?: TagMark[]
+  /** a line between the text and the chips */
+  note?: ReactNode
   children: ReactNode
 }) {
+  const back = useRef<HTMLDivElement>(null)
+  // the highlight sits under a transparent textarea, so both must lay the text out the same way
+  const text = 'block w-full px-4 pt-3 pb-1 text-[0.95rem] leading-relaxed [overflow-wrap:break-word] whitespace-pre-wrap [scrollbar-gutter:stable]'
   return (
     <div className="bg-card focus-within:ring-ring/40 rounded-xl border shadow-sm transition focus-within:ring-2">
-      <textarea
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        rows={3}
-        aria-label={placeholder}
-        className="placeholder:text-muted-foreground/70 block max-h-60 min-h-20 w-full resize-y bg-transparent px-4 pt-3 pb-1 text-[0.95rem] leading-relaxed outline-none [field-sizing:content]"
-      />
+      <div className="relative">
+        {marks && (
+          <div ref={back} aria-hidden className={`${text} pointer-events-none absolute inset-0 overflow-hidden text-transparent`}>
+            {marks.map((m, i) => (
+              <span
+                key={i}
+                className={`${m.dup ? 'rounded-sm bg-amber-400/25' : ''} ${m.face ? 'underline decoration-sky-400 decoration-dotted decoration-2 underline-offset-4' : ''}`}
+              >
+                {m.text}
+              </span>
+            ))}
+            {'\u200b'}
+          </div>
+        )}
+        <textarea
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onScroll={(e) => back.current && (back.current.scrollTop = e.currentTarget.scrollTop)}
+          placeholder={placeholder}
+          rows={3}
+          aria-label={placeholder}
+          className={`${text} placeholder:text-muted-foreground/70 relative max-h-60 min-h-20 resize-y bg-transparent outline-none [field-sizing:content]`}
+        />
+      </div>
+      {note}
       <div className="flex flex-wrap items-center gap-2 px-3 pt-1 pb-3">{children}</div>
     </div>
   )

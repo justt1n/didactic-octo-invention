@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { applyStep, buildPrompt, defaults, type AppConfig } from './graph'
-import { dedupeTags, promptsOf } from './prompt'
+import { dedupeTags, dropDups, markTags, promptsOf, stripFace, tagSet } from './prompt'
 import { revealOf } from './reveal'
 
 const cfg: AppConfig = JSON.parse(readFileSync(new URL('../../../app.json', import.meta.url), 'utf8'))
@@ -47,4 +47,19 @@ test('the built prompt is plain text, outfit before scene, each tag once; reveal
   const off = buildPrompt(cfg, { ...v, 'toggle.reveal': false })
   for (const n of ['4', '63']) expect(String(off[n].inputs.text)).not.toContain(tier)
   expect(String(off['4'].inputs.text)).toMatch(/^masterpiece/)
+})
+
+test('markTags flags tags the settings already hold or the text repeats, and joins back to the exact text', () => {
+  const text = 'Black Hair,  moonlit lake, (smile, black hair:1.2),\nlake , moonlit lake'
+  const marks = markTags(text, tagSet('masterpiece, black hair, (lake:0.8)'))
+  expect(marks.map((m) => m.text).join('')).toBe(text)
+  expect(marks.filter((m) => m.dup).map((m) => m.text)).toEqual(['Black Hair', 'moonlit lake'])
+  expect(marks.filter((m) => m.face).map((m) => m.text)).toEqual(['Black Hair', '(smile, black hair:1.2)'])
+  expect(dropDups(text, tagSet('black hair'))).toBe('moonlit lake, (smile, black hair:1.2), lake')
+})
+
+test('stripFace takes out what would override the character, keeping shots and the rest of a group', () => {
+  const r = stripFace('1girl, blonde hair, blue eyes, close-up, face focus, (blush, red lips:1.1), (freckles:1.2), hanfu')
+  expect(r.text).toBe('1girl, close-up, face focus, (blush:1.1), hanfu')
+  expect(r.removed).toEqual(['blonde hair', 'blue eyes', 'red lips', 'freckles'])
 })
