@@ -10,21 +10,25 @@ The blocks between `<!-- gen:… -->` markers are generated from the code (`app.
 <!-- gen:overview -->
 ```mermaid
 flowchart LR
-  subgraph browser["Browser · /xianxia/ (ui/dist, React)"]
-    tabs["Tabs<br/>studio · random · characters · edit · upscale · vary · library · settings · comfy"]
-    build["buildPrompt · lib/graph.ts<br/>form → API graph<br/>guardGraph filters blocked words"]
+  subgraph app["Tiên Hiệp Studio · this repo (standalone app)"]
+    subgraph web["Web UI · ui/ (prebuilt in ui/dist, runs in the browser)"]
+      tabs["Tabs<br/>studio · random · characters · edit · upscale · vary · library · settings · comfy"]
+      build["buildPrompt · lib/graph.ts<br/>form → API graph<br/>guardGraph filters blocked words"]
+    end
+    routes["Server plugin · __init__.py<br/>loaded by ComfyUI at start<br/>GET /xianxia<br/>GET /xianxia/<br/>GET /xianxia/app.json<br/>GET /xianxia/minor_words.json<br/>POST /xianxia/delete<br/>GET /xianxia/progress<br/>GET /xianxia/models"]
+    appjson[("app.json<br/>33 fields · 8 toggles · 3 modes<br/>60 nodes · 24 catalog items")]
+    minor[("config/minor_words.json<br/>blocked words (minors)")]
+    scripts["scripts/<br/>setup.sh · run.sh · studio.zsh"]
   end
-  subgraph server["ComfyUI :8188"]
-    routes["__init__.py<br/>GET /xianxia<br/>GET /xianxia/<br/>GET /xianxia/app.json<br/>GET /xianxia/minor_words.json<br/>POST /xianxia/delete<br/>GET /xianxia/progress<br/>GET /xianxia/models"]
-    api["ComfyUI core API<br/>/prompt · /ws · /queue · /view<br/>/upload/image · /api/userdata"]
-    run["Runs the graph<br/>core nodes + Impact-Pack"]
+  subgraph engine["Image engine · ComfyUI in ./comfyui (installed by setup.sh, pinned)"]
+    api["ComfyUI core API · :8188<br/>/prompt · /ws · /queue · /view<br/>/upload/image · /api/userdata"]
+    run["Runs the graph<br/>core nodes + Impact-Pack + Subpack"]
+    user[("user/default/<br/>xianxia_characters.json<br/>xianxia_defaults.json<br/>xianxia_favorites.json<br/>xianxia_history.json<br/>xianxia_presets.json<br/>xianxia_reveal.json<br/>xianxia_scenes.json<br/>xianxia_settings.json<br/>xianxia_tags.json")]
+    models[("models/<br/>SemiRealMMv5.safetensors<br/>bbox/face_yolov8m.pt<br/>Hyper-SDXL-8steps-CFG-lora.safetensors")]
+    out[("output/<br/>xianxia_app*.png")]
   end
-  appjson[("app.json<br/>33 fields · 8 toggles · 3 modes<br/>60 nodes · 24 catalog items")]
-  minor[("config/minor_words.json<br/>blocked words (minors)")]
-  user[("user/default/<br/>xianxia_characters.json<br/>xianxia_defaults.json<br/>xianxia_favorites.json<br/>xianxia_history.json<br/>xianxia_presets.json<br/>xianxia_reveal.json<br/>xianxia_scenes.json<br/>xianxia_settings.json<br/>xianxia_tags.json")]
-  models[("models/<br/>SemiRealMMv5.safetensors<br/>bbox/face_yolov8m.pt<br/>Hyper-SDXL-8steps-CFG-lora.safetensors")]
-  out[("output/<br/>xianxia_app*.png")]
   remote["Other GPU (optional)<br/>pc/ · colab/"]
+  scripts -- "installs, starts" --> api
   appjson --> routes
   minor --> routes
   routes -- "config, models, progress, delete" --> tabs
@@ -39,9 +43,18 @@ flowchart LR
 ```
 <!-- /gen:overview -->
 
-The app has no Python nodes of its own. `__init__.py` only serves the web page and a few small endpoints from the ComfyUI
-server itself (same origin, no CORS). All graph building happens in the browser; ComfyUI only receives the API graph and
-runs it.
+Tiên Hiệp Studio is a standalone app. This repo holds everything that is the app: the web UI (`ui/`), its configuration
+(`app.json`, `config/`), a small server plugin (`__init__.py`) and the install / start scripts (`scripts/`). ComfyUI is its
+image engine: a pinned dependency that `scripts/setup.sh` installs into `./comfyui` (gitignored) together with Impact-Pack,
+Impact-Subpack, a Python venv and the public models. Users never touch ComfyUI directly; `scripts/run.sh` starts it.
+
+How the two are joined at runtime: `setup.sh` links the repo into `comfyui/custom_nodes/xianxia_app`, so ComfyUI loads
+`__init__.py` at start. That plugin adds the `/xianxia/*` routes, which serve the UI from the same origin as ComfyUI's API
+(no CORS, one port). It adds no nodes. All graph building happens in the browser; ComfyUI only receives the finished API
+graph and runs it.
+
+For development on a machine that already runs ComfyUI, the repo can instead be cloned straight into that ComfyUI's
+`custom_nodes/` folder; `scripts/env.sh` detects this and uses that ComfyUI and its venv as they are.
 
 ## Components
 
@@ -57,7 +70,8 @@ runs it.
 | `ui/src/lib/comfy.ts` | ComfyUI API calls: queue, websocket, upload, userdata. |
 | `ui/src/components/` | Tabs and the Settings page. |
 | `pc/`, `colab/` | Optional remote GPU; the app sends the same graph there. |
-| `scripts/studio.zsh` | The `studio status / free / stop / restart` command. |
+| `scripts/setup.sh`, `run.sh`, `env.sh` | Install (ComfyUI into `./comfyui` unless the repo sits in an existing ComfyUI's `custom_nodes/`, extensions and packages at pinned commits, public models) and start. `env.sh` holds the layout detection and the pins; `versions.test.ts` keeps the pins equal to `pc/setup.ps1` and the Colab notebook. |
+| `scripts/studio.zsh` | The `studio status / free / stop / restart` command; starts through `run.sh`. |
 
 ## Three configuration layers
 

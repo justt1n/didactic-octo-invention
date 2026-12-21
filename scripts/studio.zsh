@@ -17,14 +17,14 @@
 # Disk caches need no manual cleanup: ComfyUI empties temp/ on every start, and the app deletes temporary uploads
 # (input/xianxia/tmp) older than 7 days. output/ holds the images you made, not a cache.
 #
-# Options, as environment variables (set them before the source line):
+# Starting goes through scripts/run.sh (run scripts/setup.sh once first). Options, as environment variables:
 #   STUDIO_PORT    port, default 8188
 #   STUDIO_ARGS    flags for main.py, default "--preview-method latent2rgb --use-pytorch-cross-attention"
 #                  (the second one is 11–17% faster on Apple Silicon Macs)
 #   STUDIO_PYTHON  ComfyUI's python, default venv/bin/python in the ComfyUI folder
 
-# ComfyUI = 3 levels above this file's folder (scripts -> xianxia_app -> custom_nodes -> ComfyUI)
-_STUDIO_COMFY=${${(%):-%x}:A:h:h:h:h}
+# the repo: one level above this file's folder
+_STUDIO_REPO=${${(%):-%x}:A:h:h}
 
 _studio_pid() { lsof -tiTCP:${STUDIO_PORT:-8188} -sTCP:LISTEN 2>/dev/null }
 
@@ -75,12 +75,10 @@ studio() {
         echo "ComfyUI is not running."
       fi
       [[ $1 == stop ]] && return
-      echo "Starting ComfyUI: http://127.0.0.1:$port/xianxia/  (Ctrl+C to stop)"
-      (cd $_STUDIO_COMFY && ${STUDIO_PYTHON:-venv/bin/python} main.py --port $port \
-        ${=${STUDIO_ARGS:---preview-method latent2rgb --use-pytorch-cross-attention}})
+      "$_STUDIO_REPO/scripts/run.sh"
       ;;
     *)
-      echo "Usage: studio status | free | stop [-f] | restart [-f]   (guide: $_STUDIO_COMFY/custom_nodes/xianxia_app/scripts/studio.zsh)"
+      echo "Usage: studio status | free | stop [-f] | restart [-f]   (guide: $_STUDIO_REPO/scripts/studio.zsh)"
       return 1
       ;;
   esac

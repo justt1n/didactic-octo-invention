@@ -7,35 +7,50 @@ variations, upscaling, and keeps an image library. The UI itself is in Vietnames
 The app adds no Python nodes: `__init__.py` only serves the web page at `/xianxia/` and a few small endpoints. Image
 generation uses ComfyUI core nodes and Impact-Pack.
 
-## Requirements
-
-- [ComfyUI](https://github.com/comfyanonymous/ComfyUI), tested at commit `dd79c643`. Older versions may lack the
-  `ComfyMathExpression`, `StringFormat` and `PrimitiveStringMultiline` nodes.
-- [ComfyUI-Impact-Pack](https://github.com/ltdrdata/ComfyUI-Impact-Pack) and
-  [ComfyUI-Impact-Subpack](https://github.com/ltdrdata/ComfyUI-Impact-Subpack) (FaceDetailer, face detection).
-- Models. None ship with this repo; download them yourself and follow each model's license:
-
-| File | Folder under `ComfyUI/models/` | Used for |
-|---|---|---|
-| An SDXL checkpoint, default `SemiRealMMv5.safetensors` | `checkpoints/` | Generation; pick another one in Settings |
-| `face_yolov8m.pt` ([Bingsu/adetailer](https://huggingface.co/Bingsu/adetailer)) | `ultralytics/bbox/` | Face fix |
-| `Hyper-SDXL-8steps-CFG-lora.safetensors` ([ByteDance/Hyper-SD](https://huggingface.co/ByteDance/Hyper-SD)) | `loras/` | Turbo mode |
-| `RealESRGAN_x4plus.pth`, `RealESRGAN_x4plus_anime_6B.pth` ([Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN/releases)) | `upscale_models/` | Upscale tab |
-
-## Install
+## Quick start (macOS / Linux)
 
 ```bash
-cd ComfyUI/custom_nodes
-git clone https://github.com/justt1n/didactic-octo-invention.git xianxia_app
-cd .. && python main.py
+git clone https://github.com/justt1n/didactic-octo-invention.git tien-hiep-studio
+cd tien-hiep-studio
+scripts/setup.sh    # ComfyUI, extensions, Python packages, public models
+# add an SDXL checkpoint to comfyui/models/checkpoints/ (see Models)
+scripts/run.sh      # then open http://127.0.0.1:8188/xianxia/
 ```
 
-Open <http://127.0.0.1:8188/xianxia/>. On Apple Silicon Macs, add `--use-pytorch-cross-attention` (about 11–17% faster).
+You need `git`, `curl` and Python 3.10–3.14 (3.13 recommended; `PYTHON=/path/to/python scripts/setup.sh` to pick one).
+An NVIDIA GPU (Linux) or Apple Silicon is strongly recommended; on CPU it is very slow.
+
+`scripts/setup.sh`:
+
+- installs [ComfyUI](https://github.com/comfyanonymous/ComfyUI) into `./comfyui` (gitignored), plus
+  [ComfyUI-Impact-Pack](https://github.com/ltdrdata/ComfyUI-Impact-Pack) and
+  [ComfyUI-Impact-Subpack](https://github.com/ltdrdata/ComfyUI-Impact-Subpack) (FaceDetailer, face detection), all at
+  pinned commits (`scripts/env.sh`) that the app's graph is tested with;
+- creates `comfyui/venv` and installs the Python packages (PyTorch included);
+- downloads the public models below;
+- can be run again at any time: it only adds what is missing.
+
+**Already have ComfyUI?** Clone this repo into its `custom_nodes/` folder as `xianxia_app` instead
+(`git clone … ComfyUI/custom_nodes/xianxia_app`). `scripts/setup.sh` then uses that ComfyUI and its `venv` as they are:
+it adds the two extensions and the models if missing, installs packages, and never changes your ComfyUI's version. Models
+then go in your ComfyUI's `models/` folder. Your ComfyUI must be recent enough to have the `ComfyMathExpression`,
+`StringFormat` and `PrimitiveStringMultiline` nodes (tested at commit `dd79c643`).
 
 The UI is prebuilt in `ui/dist`; running it needs no Node.js.
 
 zsh shortcut: `studio status | free | stop | restart` starts / stops the server and frees the RAM held by loaded models
 without stopping it. Setup and options: [scripts/studio.zsh](scripts/studio.zsh).
+
+## Models
+
+None ship with this repo; follow each model's license. Paths are under `comfyui/models/` (or your ComfyUI's `models/`).
+
+| File | Folder | Used for | Added by setup.sh |
+|---|---|---|---|
+| An SDXL checkpoint, default `SemiRealMMv5.safetensors` (Civitai) | `checkpoints/` | Generation; pick another one in Settings | **No, add it yourself** |
+| `face_yolov8m.pt` ([Bingsu/adetailer](https://huggingface.co/Bingsu/adetailer)) | `ultralytics/bbox/` | Face fix | Yes |
+| `Hyper-SDXL-8steps-CFG-lora.safetensors` ([ByteDance/Hyper-SD](https://huggingface.co/ByteDance/Hyper-SD)) | `loras/` | Turbo mode | Yes |
+| `RealESRGAN_x4plus.pth`, `RealESRGAN_x4plus_anime_6B.pth` ([Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN/releases)) | `upscale_models/` | Upscale tab | Yes |
 
 ## Architecture
 

@@ -6,3 +6,5 @@ ui/node_modules/
 REVIEW.md
 # local notes for Claude Code
 CLAUDE.md
+# ComfyUI installed by scripts/setup.sh when this repo is not inside one
+/comfyui/
