@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && pnpm arch",
     "lint": "oxlint $(find src preview -name '*.ts' -o -name '*.tsx')",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "arch": "UPDATE_DOCS=1 vitest run src/lib/architecture.test.ts"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

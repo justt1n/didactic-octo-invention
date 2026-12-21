@@ -36,6 +36,11 @@ Giao diện đã build sẵn trong `ui/dist`, không cần Node.js để chạy.
 Lệnh tắt cho zsh: `studio status | free | stop | restart` (bật/tắt server, giải phóng RAM model đang chiếm mà không cần tắt).
 Cách cài và tuỳ chỉnh: [scripts/studio.zsh](scripts/studio.zsh).
 
+## Kiến trúc
+
+Sơ đồ tổng quan, graph workflow, bảng toggle và dải node id: [ARCHITECTURE.md](ARCHITECTURE.md). Các sơ đồ được sinh từ code
+nên luôn khớp với bản hiện tại.
+
 ## Cấu hình
 
 - `app.json`: cấu hình mặc định (graph, field, toggle, catalog nhân vật / trang phục / bối cảnh, thang độ gợi cảm). Đọc lại mỗi
