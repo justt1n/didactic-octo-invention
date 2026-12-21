@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link
-  href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=JetBrains+Mono:wght@400;500&display=swap&subset=vietnamese"
+  href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=JetBrains+Mono:wght@400;500&display=swap&subset=vietnamese"
   rel="stylesheet"
 />
 <!--
@@ -71,7 +71,7 @@
   body {
     background: var(--bg);
     color: var(--text);
-    font: 400 14px/1.5 'Be Vietnam Pro', system-ui, sans-serif;
+    font: 400 14px/1.5 var(--font-body, 'Be Vietnam Pro'), system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     transition: background 0.3s, color 0.3s;
   }
@@ -79,7 +79,7 @@
   button { cursor: pointer; background: none; border: 0; padding: 0; }
   :focus-visible { outline: 2px solid var(--state); outline-offset: 2px; border-radius: 6px; }
   svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-  .display { font-family: 'Cormorant Garamond', serif; font-weight: 600; letter-spacing: 0.005em; }
+  .display { font-family: var(--font-display, 'Cormorant Garamond'), serif; font-weight: 600; letter-spacing: 0.005em; }
   .mono { font-family: 'JetBrains Mono', monospace; font-size: 12px; }
   .muted { color: var(--muted); }
   [hidden] { display: none !important; }
@@ -135,7 +135,7 @@
   .scroll { flex: 1; overflow-y: auto; padding: 0 24px 240px; }
   .group { margin-top: 18px; }
   .group-h { display: flex; align-items: baseline; gap: 10px; margin: 0 2px 10px; }
-  .group-h h2 { margin: 0; font-size: 24px; font-style: italic; font-weight: 500; }
+  .group-h h2 { margin: 0; font-size: var(--display-size, 24px); font-style: var(--display-italic, italic); font-weight: var(--display-weight, 500); }
   .group-h span { color: var(--muted); font-size: 12px; }
 
   /* justified rows: every image keeps (roughly) its ratio */
@@ -244,7 +244,7 @@
   /* popovers from dock chips open upwards */
   .pop {
     position: fixed; z-index: 30; min-width: 220px; max-width: 340px; max-height: 60vh; overflow: auto; padding: 6px;
-    background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow);
+    background: var(--pop, var(--surface)); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow);
     animation: rise 0.16s ease-out;
   }
   @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
@@ -260,7 +260,7 @@
   /* reveal ladder */
   .ladder { padding: 10px 10px 6px; width: 320px; }
   .ladder .val { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
-  .ladder .val b { font: 600 34px/1 'Cormorant Garamond', serif; }
+  .ladder .val b { font: 600 34px/1 var(--font-display, 'Cormorant Garamond'), serif; }
   .ladder .tiers { display: flex; gap: 2px; margin-top: 10px; }
   .ladder .tiers span { flex: 1; height: 4px; border-radius: 2px; background: var(--surface-2); }
   .ladder .tiers span.on { background: linear-gradient(90deg, var(--state), var(--hot)); background-size: 600% 100%; }
@@ -318,7 +318,7 @@
   .card .pt { position: relative; width: 132px; height: 176px; border-radius: 10px; overflow: hidden; background: var(--surface); box-shadow: 0 0 0 1px var(--line); transition: box-shadow 0.15s; }
   .card .pt img, .card .pt .ph { width: 100%; height: 100%; object-fit: cover; object-position: top; }
   .card[aria-pressed='true'] .pt { box-shadow: 0 0 0 2px var(--state); }
-  .card .nm { display: block; margin-top: 7px; font: 600 19px/1.1 'Cormorant Garamond', serif; }
+  .card .nm { display: block; margin-top: 7px; font: 600 17px/1.2 var(--font-body, 'Be Vietnam Pro'), sans-serif; }
   .card .ct { font-size: 11.5px; color: var(--muted); }
   .card.new .pt { display: grid; place-items: center; background: none; box-shadow: none; border: 1px dashed color-mix(in srgb, var(--text) 22%, transparent); color: var(--muted); }
   .ws-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 18px 0 14px; }
@@ -362,13 +362,108 @@
   .hint { font-size: 12px; color: var(--muted); }
 
   /* ---------- settings dialog ---------- */
-  dialog { width: min(560px, calc(100% - 32px)); padding: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+  dialog { width: min(560px, calc(100% - 32px)); padding: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--pop, var(--surface)); color: var(--text); box-shadow: var(--shadow); }
   dialog::backdrop { background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(4px); }
   .dlg-h { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px 6px; }
   .dlg-h h2 { margin: 0; font-size: 28px; }
   .dlg-b { padding: 6px 20px 20px; display: grid; gap: 16px; }
   .tierlist { display: grid; gap: 6px; }
   .tierlist div { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 8px; background: var(--bg); font-size: 13px; }
+
+
+  /* ---------- modern themes: tokens + per-theme shape ---------- */
+  [data-theme='graphite'] {
+    --bg: #0a0a0b; --surface: #141416; --surface-2: #1e1e21; --line: rgba(255, 255, 255, 0.08); --text: #ededef; --muted: #8b8b91;
+    --state: #ededef; --state-soft: rgba(255, 255, 255, 0.09); --hot: #f5a524; --glass: #111113; --shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.8);
+    --font-body: 'Inter', system-ui, sans-serif; --font-display: 'Inter', system-ui, sans-serif; --display-italic: normal; --display-weight: 600; --display-size: 15px;
+    color-scheme: dark;
+  }
+  [data-theme='studio'] {
+    --bg: #f3f3f5; --surface: #ffffff; --surface-2: #ebebef; --line: rgba(17, 17, 20, 0.08); --text: #111114; --muted: #6c6c75;
+    --state: #2563eb; --state-soft: rgba(37, 99, 235, 0.1); --hot: #f97316; --glass: rgba(255, 255, 255, 0.88); --shadow: 0 24px 60px -24px rgba(20, 20, 40, 0.28);
+    --font-body: 'Plus Jakarta Sans', system-ui, sans-serif; --font-display: 'Plus Jakarta Sans', system-ui, sans-serif; --display-italic: normal; --display-weight: 700; --display-size: 20px;
+    color-scheme: light;
+  }
+  [data-theme='aurora'] {
+    --bg: #0c0b16; --surface: rgba(255, 255, 255, 0.06); --surface-2: rgba(255, 255, 255, 0.1); --line: rgba(255, 255, 255, 0.12); --text: #f5f3ff; --muted: #aaa5c8;
+    --state: #b9a3ff; --state-soft: rgba(185, 163, 255, 0.16); --hot: #ff7ab6; --glass: rgba(22, 20, 38, 0.55); --pop: #1b1930; --shadow: 0 30px 70px -25px rgba(0, 0, 0, 0.7);
+    --font-body: 'Plus Jakarta Sans', system-ui, sans-serif; --font-display: 'Plus Jakarta Sans', system-ui, sans-serif; --display-italic: normal; --display-weight: 700; --display-size: 20px;
+    color-scheme: dark;
+  }
+  [data-theme='pro'] {
+    --bg: #0e1014; --surface: #161920; --surface-2: #1f232c; --line: rgba(255, 255, 255, 0.07); --text: #e5e7ec; --muted: #868c99;
+    --state: #3ddc97; --state-soft: rgba(61, 220, 151, 0.12); --hot: #f59e0b; --glass: #13161c; --shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.8);
+    --font-body: 'Inter', system-ui, sans-serif; --font-display: 'JetBrains Mono', monospace; --display-italic: normal; --display-weight: 500; --display-size: 11.5px;
+    color-scheme: dark;
+  }
+  [data-theme='pro'] .group-h h2 { text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+  [data-theme='graphite'] .tile, [data-theme='pro'] .tile { border-radius: 4px; }
+  [data-theme='graphite'] :is(.chip, .btn, .search, .seg, .select, .input, .iconbtn, .card .pt, .wardrobe button, .pill),
+  [data-theme='pro'] :is(.chip, .btn, .search, .seg, .select, .input, .iconbtn, .card .pt, .wardrobe button, .pill) { border-radius: 6px; }
+  [data-theme='graphite'] .go { border-radius: 8px; box-shadow: none; }
+  [data-theme='studio'] .tile, [data-theme='studio'] .card .pt, [data-theme='studio'] .wardrobe button { border-radius: 18px; }
+  [data-theme='studio'] :is(.chip, .btn, .search, .seg, .seg button, .filter, .select) { border-radius: 999px; }
+  [data-theme='studio'] .dock { border-radius: 30px; padding: 14px 14px 14px 22px; }
+  [data-theme='studio'] .go { border-radius: 50%; }
+  [data-theme='studio'] .group-h h2 { letter-spacing: -0.02em; }
+  [data-theme='aurora'] .tile { border-radius: 14px; }
+  [data-theme='aurora'] .chip { border-radius: 12px; }
+  [data-theme='aurora'] .dock { border-radius: 24px; }
+  [data-theme='aurora'] .go { background: linear-gradient(135deg, #ff7ab6, #8b6cff); color: #fff; box-shadow: 0 12px 30px -10px #b06bff; border-radius: 20px; }
+  [data-theme='aurora'] :is(.pop, dialog) { backdrop-filter: blur(24px); }
+
+  /* ---------- layouts ---------- */
+  /* docked: the prompt is a fixed bar under the images */
+  [data-layout='docked'] .dock { position: relative; left: auto; bottom: auto; transform: none; width: auto; border-radius: 0; border-width: 1px 0 0; box-shadow: none; backdrop-filter: none; padding: 12px 24px 14px; }
+  [data-layout='docked'] .dock .progress { left: 0; right: 0; border-radius: 0; }
+  [data-layout='docked'] .stage::after { display: none; }
+  [data-layout='docked'] .scroll { padding-bottom: 32px; }
+  /* topnav: navigation across the top, no side rail */
+  [data-layout='topnav'] .app { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); }
+  [data-layout='topnav'] .rail { grid-column: 1 / -1; flex-direction: row; gap: 4px; padding: 10px 20px; border-right: 0; border-bottom: 1px solid var(--line); }
+  [data-layout='topnav'] .brand { margin: 0 14px 0 0; width: 34px; height: 34px; }
+  [data-layout='topnav'] .nav { flex-direction: row; width: auto; gap: 8px; padding: 8px 14px; font-size: 13.5px; border-radius: 999px; }
+  [data-layout='topnav'] .nav svg.i { width: 18px; height: 18px; }
+  [data-layout='topnav'] .stage { grid-row: 2; grid-column: 1; }
+  [data-layout='topnav'] .inspector { grid-row: 2; grid-column: 2; }
+  /* floating: every panel is a glass card over a gradient backdrop */
+  html[data-layout='floating'] body {
+    background: radial-gradient(42vw 42vw at 12% 8%, rgba(255, 77, 157, 0.26), transparent 60%), radial-gradient(46vw 46vw at 88% 18%, rgba(124, 92, 255, 0.32), transparent 60%),
+      radial-gradient(52vw 40vw at 55% 105%, rgba(34, 211, 238, 0.18), transparent 60%), var(--bg);
+  }
+  [data-layout='floating'] .app { padding: 12px; gap: 12px; }
+  [data-layout='floating'] .rail { background: var(--glass); backdrop-filter: blur(24px); border: 1px solid var(--line); border-radius: 24px; }
+  [data-layout='floating'] .inspector { border-left: 0; }
+  [data-layout='floating'] .inspector.open { border: 1px solid var(--line); border-radius: 24px; background: var(--glass); backdrop-filter: blur(24px); }
+  [data-layout='floating'] .stage::after { display: none; }
+  /* split: a control panel on the left holds the prompt and every option, images on the right */
+  .panel { display: none; }
+  [data-layout='split'] .app { grid-template-columns: 64px 380px minmax(0, 1fr); }
+  [data-layout='split'] .nav { width: 54px; font-size: 10px; }
+  [data-layout='split'] .panel { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; border-right: 1px solid var(--line); background: var(--surface); }
+  [data-layout='split'] .inspector { display: none; }
+  [data-layout='split'] .dock { position: relative; left: auto; bottom: auto; transform: none; width: auto; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; backdrop-filter: none; background: none; padding: 16px; }
+  [data-layout='split'] .dock .progress { left: 0; right: 0; top: 0; }
+  [data-layout='split'] .dock-body { flex-direction: column; align-items: stretch; gap: 12px; }
+  [data-layout='split'] .dock textarea { min-height: 120px; padding: 10px 12px; margin-bottom: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+  [data-layout='split'] .go { display: flex; align-items: baseline; justify-content: center; width: 100%; height: 44px; padding-top: 12px; gap: 8px; border-radius: 6px; box-shadow: none; }
+  [data-layout='split'] :is(#tuneSlot, #closeInsp) { display: none; }
+  [data-layout='split'] .insp-inner { width: auto; height: auto; overflow: visible; padding: 6px 16px 30px; }
+  [data-layout='split'] .insp-h h2 { font: 500 11.5px 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+  [data-layout='split'] .stage::after { display: none; }
+  [data-layout='split'] .scroll { padding-bottom: 40px; }
+
+  /* mockup-only theme switcher */
+  .themer { position: fixed; right: 14px; bottom: 14px; z-index: 35; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; font-size: 12.5px; }
+  .themer-btn, .themer-list { background: var(--pop, var(--surface)); border: 1px solid var(--line); box-shadow: var(--shadow); color: var(--text); }
+  .themer-btn { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 999px; }
+  .themer-btn span { color: var(--muted); }
+  .themer-list { display: grid; padding: 6px; border-radius: 14px; min-width: 260px; }
+  .themer-list button { display: grid; grid-template-columns: 18px 1fr; gap: 2px 10px; align-items: center; padding: 8px 10px; border-radius: 9px; text-align: left; }
+  .themer-list button:hover { background: var(--surface-2); }
+  .themer-list button[aria-pressed='true'] { background: var(--state-soft); }
+  .themer-list i { grid-row: span 2; width: 18px; height: 18px; border-radius: 50%; box-shadow: 0 0 0 1px var(--line); }
+  .themer-list small { color: var(--muted); font-size: 11.5px; }
 
   /* ---------- small screens ---------- */
   @media (max-width: 900px) {
@@ -378,7 +473,7 @@
     .scroll { padding: 0 12px 200px; }
     .rail { flex-direction: row; justify-content: center; padding: 8px; border-right: 0; border-bottom: 1px solid var(--line); }
     .brand { margin: 0 10px 0 0; width: 34px; height: 34px; font-size: 18px; }
-    .rail .spacer, .swatches { display: none; }
+    .rail .spacer { display: none; }
     .search { width: auto; flex: 1; }
     .inspector:not(.open) { display: none; }
     .rail { overflow-x: auto; justify-content: flex-start; }
@@ -451,12 +546,8 @@
     <div class="spacer"></div>
     <button class="nav" title="Mở ComfyUI editor (tab mới)"><svg class="i"><use href="#i-flow" /></svg>ComfyUI</button>
     <button class="nav" id="openSettings"><svg class="i"><use href="#i-gear" /></svg>Cài đặt</button>
-    <div class="swatches" role="group" aria-label="Theme (chỉ có trong mockup)">
-      <button class="swatch" data-theme-pick="tim" title="Tím đêm" style="background: linear-gradient(135deg, #272135 50%, #c3b1f2 50%)"></button>
-      <button class="swatch" data-theme-pick="xanh" title="Xanh mint" style="background: linear-gradient(135deg, #1e2829 50%, #80c9ad 50%)"></button>
-      <button class="swatch" data-theme-pick="sang" title="Sáng" style="background: linear-gradient(135deg, #f5f7f6 50%, #2c7a65 50%)"></button>
-    </div>
   </nav>
+  <aside class="panel" id="panel" aria-label="Bảng điều khiển"></aside>
 
   <main class="stage">
     <header class="topbar" id="topbar">
@@ -490,6 +581,11 @@
   <aside class="inspector" id="inspector" aria-label="Tinh chỉnh">
     <div class="insp-inner" id="inspInner"></div>
   </aside>
+</div>
+
+<div class="themer" aria-label="Đổi theme (chỉ có trong mockup)">
+  <div class="themer-list" id="themerList" hidden></div>
+  <button class="themer-btn" id="themerBtn"></button>
 </div>
 
 <div class="viewer" id="viewer" hidden role="dialog" aria-modal="true" aria-label="Xem ảnh"></div>
@@ -581,12 +677,44 @@
   }
 
   // ---------- theme ----------
+  // id, name, layout, swatch colours
+  const THEMES = [
+    ['tim', 'Tím đêm', 'canvas', '#272135', '#c3b1f2'],
+    ['xanh', 'Xanh mint', 'canvas', '#1e2829', '#80c9ad'],
+    ['sang', 'Sáng', 'canvas', '#f5f7f6', '#2c7a65'],
+    ['graphite', 'Graphite', 'docked', '#141416', '#ededef'],
+    ['studio', 'Studio', 'topnav', '#ffffff', '#2563eb'],
+    ['aurora', 'Aurora', 'floating', '#2a1f4a', '#ff7ab6'],
+    ['pro', 'Pro', 'split', '#161920', '#3ddc97'],
+  ]
+  const LAYOUTS = { canvas: 'Khung prompt nổi', docked: 'Thanh prompt cố định dưới', topnav: 'Menu trên cùng', floating: 'Panel kính nổi', split: 'Bảng điều khiển bên trái' }
   const setTheme = (t) => {
-    document.documentElement.dataset.theme = t
-    localStorage.setItem('mockup-theme', t)
-    $$('[data-theme-pick]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.themePick === t))
+    const th = THEMES.find((x) => x[0] === t) ?? THEMES[0]
+    const root = document.documentElement
+    root.dataset.theme = th[0]
+    root.dataset.layout = th[2]
+    localStorage.setItem('mockup-theme', th[0])
+    // split moves the prompt dock and the inspector into the left panel
+    if (th[2] === 'split') $('#panel').append($('#dock'), $('#inspInner'))
+    else $('.stage').append($('#dock')), $('#inspector').append($('#inspInner'))
+    $('#themerBtn').innerHTML = `Mockup · <b>${th[1]}</b><span>${LAYOUTS[th[2]]}</span>`
+    $('#themerList').innerHTML = THEMES.map(
+      ([id, name, lay, a, b]) => `<button data-t="${id}" aria-pressed="${id === th[0]}"><i style="background:linear-gradient(135deg,${a} 50%,${b} 50%)"></i>${name}<small>${LAYOUTS[lay]}</small></button>`,
+    ).join('')
+    if ($('#chips')?.children.length) renderChips()
   }
-  $$('[data-theme-pick]').forEach((b) => (b.onclick = () => setTheme(b.dataset.themePick)))
+  $('#themerBtn').onclick = (e) => (e.stopPropagation(), ($('#themerList').hidden = !$('#themerList').hidden))
+  $('#themerList').onclick = (e) => {
+    e.stopPropagation()
+    const b = e.target.closest('[data-t]')
+    if (b) setTheme(b.dataset.t)
+  }
+  document.addEventListener('click', () => ($('#themerList').hidden = true))
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 't' || e.target.matches('input, textarea') || S.viewer) return
+    const i = THEMES.findIndex((x) => x[0] === document.documentElement.dataset.theme)
+    setTheme(THEMES[(i + 1) % THEMES.length][0])
+  })
   setTheme(Q.get('theme') || localStorage.getItem('mockup-theme') || 'tim')
 
   // ---------- topbar ----------
