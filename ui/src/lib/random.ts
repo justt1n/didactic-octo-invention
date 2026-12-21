@@ -32,11 +32,9 @@ const keysOf = (s: string) => {
 }
 const INDOOR = 'scene.place.palace,bedchamber,teahouse,library,cave,bath'
 const DRY = 'scene.place.peak,palace,bedchamber,bamboo,peach,sect,cave,battle,market,teahouse,snow,desert,heaven,garden,library'
-const HANDS_BUSY =
-  'scene.action.guqin,flute,wine,tea,sword,spell,read,paint,mirror,undress,umbrella,flowers,koi,skylantern,comb,embroider,herbs,alchemy,fan,water,letter,cat,go'
 /**
- * Picks that make no sense together: any option on the left with any on the right. Body shape pairs are left out
- * on purpose (slender + large breasts is a taste, not a mistake).
+ * Picks that make no sense together: any option on the left with any on the right. Body shape and outfit pairs are
+ * left out on purpose: the user wants those free (slender + large breasts, a held fan while pouring tea are a taste).
  */
 const CLASH: [string, string][] = [
   // sky and light
@@ -57,7 +55,6 @@ const CLASH: [string, string][] = [
   // battlefield
   ['scene.place.battle', 'scene.action.tea,embroider,go,doze,comb,mirror,letter,paint,incense,koi,bathe_feet,cat'],
   ['scene.place.battle', 'scene.mood.serene,romantic,sensual'],
-  ['scene.place.battle,market', 'outfit.type.bath,sleepwear'],
   // eyes
   ['scene.gaze.closed', 'scene.action.read,paint,embroider,letter,go,mirror,butterfly,koi,alchemy'],
   ['scene.gaze.closed', 'character.expression.wink'],
@@ -79,18 +76,6 @@ const CLASH: [string, string][] = [
   ['scene.shot.closeup,upper', 'scene.action.bathe_feet,stroll,flysword'],
   ['scene.shot.closeup,upper', 'scene.pose.crossed,hug_knees,kneeling'],
   ['scene.shot.wide', 'scene.action.embroider,letter'],
-  // two hands, one held thing
-  ['outfit.accessories.fan,sword,flute,umbrella,lantern,wine', HANDS_BUSY],
-  ['outfit.accessories.veil', 'character.expression.smile,lip_bite,parted,pout,smirk,tongue'],
-  ['outfit.accessories.veil', 'scene.action.wine,tea,flute'],
-  // outfit
-  ['outfit.type.bodysuit,armor,assassin', 'outfit.length.floor,ankle,knee,short,mini,asym,train'],
-  ['outfit.type.ruqun,tang,ming,palace,bridal,fairy', 'outfit.length.short,mini,hotpants,knee'],
-  ['outfit.type.bridal', 'outfit.color.white,blue,jade,black,purple,pink,teal,lavender,orange,silver,navy,gradient,multi'],
-  ['outfit.type.assassin', 'outfit.color.white,pink,gold,orange,lavender,multi'],
-  ['outfit.material.leather,metal,latex', 'outfit.type.fairy,spirit,bath,sleepwear,bridal'],
-  ['outfit.neckline.high', 'outfit.reveal.cleavage,cutout'],
-  ['outfit.reveal.barefoot', 'outfit.footwear.embroidered,boots,thigh_boots,heels,sandals'],
   ['character.hairlen.short', 'character.hairstyle.braid,ponytail,twintails,sidelock'],
 ]
 /** option key → the option keys it clashes with, both ways */
