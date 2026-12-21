@@ -2,6 +2,7 @@ import { Check, Copy } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { lorasOf, type AppConfig, type Values } from '@/lib/graph'
+import { clashesOf } from '@/lib/random'
 import { revealOf } from '@/lib/reveal'
 
 const STEPS: Record<string, string> = {
@@ -84,6 +85,7 @@ export function MetaPanel({ cfg, params, size }: { cfg: AppConfig; params: Value
         {outside && <Row label="Ảnh gốc" value="Từ ngoài app (không có prompt gốc)" />}
         {!outside && TEXTS.map(([k, label]) => <Row key={k} label={label} value={p(k)} copy />)}
         {!outside && <Row label="Độ gợi cảm" value={reveal} />}
+        {!outside && <Row label="Mâu thuẫn" value={clashesOf(cfg, params).join(' · ')} />}
         {step === 'edit' && <Row label="Sửa vùng tô" value={[p('edit_prompt') || '(vẽ lại)', `mức ${p('edit_denoise')}`].join(' · ')} copy />}
         {step === 'upscale' && <Row label="Phóng to" value={`${p('up_w')}×${p('up_h')} · ${p('up_model')} · chi tiết ${p('up_redraw') || 0}`} />}
         {step === 'vary' && <Row label="Biến thể" value={`mức khác ảnh gốc ${p('var_strength')}`} />}

@@ -38,7 +38,8 @@ const ENCLOSED = 'scene.place.bedchamber,library,cave,bath'
 const POSES = 'scene.pose.standing,sitting,kneeling,lying,reclining,side_lying,leaning,lookback,stretch,hair,hug_knees,floating,dance,crossed,on_back,bathing'
 const DRY = 'scene.place.peak,palace,bedchamber,bamboo,peach,sect,cave,battle,market,teahouse,snow,desert,heaven,garden,library'
 /**
- * Picks that make no sense together: any option on the left with any on the right. Body shape and outfit pairs are
+ * Picks that make no sense together, only warned about (never blocked: an odd pair can still make a good image):
+ * any option on the left with any on the right. Body shape and outfit pairs are
  * left out on purpose: the user wants those free (slender + large breasts, a held fan while pouring tea are a taste).
  */
 const CLASH: [string, string][] = [
@@ -105,7 +106,6 @@ for (const [l, r] of CLASH)
       CLASHES.set(x, (CLASHES.get(x) ?? new Set()).add(y))
       CLASHES.set(y, (CLASHES.get(y) ?? new Set()).add(x))
     }
-const clashes = (k: string, taken: Set<string>) => [...(CLASHES.get(k) ?? [])].some((x) => taken.has(x))
 
 /**
  * Option keys a form holds: its picks, and options typed into a builder's free text (an option counts when its
@@ -152,8 +152,8 @@ const CAPTION = ['scene.action', 'scene.gaze', 'scene.place']
 export const ANY_GIRLS = 'random'
 
 /**
- * Random picks for one builder under the rules above; labels of CAPTION attributes go into `caption`. Options that
- * clash with `taken` (option keys already in the image) are never picked; the picks are added to it. `only`: draw just
+ * Random picks for one builder under the rules above; labels of CAPTION attributes go into `caption`. An attribute
+ * already in `taken` (option keys in the image, picked or typed) is not drawn again; the picks are added to it. `only`: draw just
  * these attributes (SKIP then does not apply).
  */
 export function randomState(
@@ -178,9 +178,7 @@ export function randomState(
     if (rng() > (KEEP[key] ?? (a.pro ? PRO_KEEP : 1))) continue
     const fav = FAVOR[key]
     const favored = fav && a.options.some((o) => o.id === fav[0]) ? rng() < fav[1] : undefined
-    const opts = a.options.filter(
-      (o) => !NEVER[key]?.includes(o.id) && (favored === undefined || (o.id === fav[0]) === favored) && !clashes(`${key}.${o.id}`, taken),
-    )
+    const opts = a.options.filter((o) => !NEVER[key]?.includes(o.id) && (favored === undefined || (o.id === fav[0]) === favored))
     if (!opts.length) continue
     const n = a.multi ? 1 + Math.floor(rng() * 2) : 1
     const ids = [...new Set(Array.from({ length: n }, () => pick(opts, rng).id))]
@@ -256,8 +254,7 @@ export function fixedForm(cfg: AppConfig, user: Values): Values {
 const DIVERSE: Record<string, string[]> = { scene: ['shot', 'pose', 'action', 'gaze', 'light', 'time'], character: ['expression'] }
 
 /**
- * The form with camera, pose or action, gaze, light, time and expression drawn again (rules of randomState, none
- * clashing with what stays). Hand-typed tags of those attributes are dropped from the free text so they don't fight
+ * The form with camera, pose or action, gaze, light, time and expression drawn again (rules of randomState). Hand-typed tags of those attributes are dropped from the free text so they don't fight
  * the draw; tags no option knows ("hand on railing") stay. A pose and an action fight (lying + sword dance): one of the two.
  */
 export function diversify(cfg: AppConfig, values: Values, rng: Rng = Math.random): Values {

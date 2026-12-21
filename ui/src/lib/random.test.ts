@@ -86,18 +86,15 @@ test('every clash names a real option', () => {
   expect([...CLASHES.keys()].filter((k) => !real.has(k))).toEqual([])
 })
 
-test('random and semi-random images hold no clashing pair; typed text counts', () => {
-  for (let i = 0; i < 300; i++) expect(clashesOf(cfg, randomForm(cfg, {}, seeded(i + 1)))).toEqual([])
-  for (let i = 0; i < 300; i++) expect(clashesOf(cfg, diversify(cfg, defaults(cfg), seeded(i + 1)))).toEqual([])
-  const rainy = Array.from({ length: 100 }, (_, i) => randomForm(cfg, { extra: 'rain' }, seeded(i + 1)))
-  expect(rainy.filter((f) => f['b.scene.time'] === 'stars')).toEqual([])
+test('clashes are only warned about: draws still make them, clashesOf names them', () => {
+  expect(Array.from({ length: 300 }, (_, i) => clashesOf(cfg, randomForm(cfg, {}, seeded(i + 1)))).some((c) => c.length)).toBe(true)
   expect(clashesOf(cfg, { ...defaults(cfg), 'b.scene.time': 'day', 'b.scene.extra': 'moonlight' })).toEqual(['Ban ngày ↔ Ánh trăng'])
 })
 
-test('typed text takes its attribute: no second time of day, gaze or hair style against it', () => {
+test('typed text takes its attribute: no second time of day, gaze or hair length against it', () => {
   const forms = (extra: string) => Array.from({ length: 200 }, (_, i) => randomForm(cfg, { extra }, seeded(i + 1)))
   expect(forms('night').filter((f) => f['b.scene.time'])).toEqual([])
   expect(forms('looking at viewer').filter((f) => f['b.scene.gaze'])).toEqual([])
-  expect(forms('short hair').filter((f) => /braid|ponytail|twintails|sidelock/.test(String(f['b.character.hairstyle'] ?? '')))).toEqual([])
+  expect(forms('short hair').filter((f) => f['b.character.hairlen'])).toEqual([])
   expect(forms('').filter((f) => f['b.character.race'] === 'ghost')).toEqual([])
 })
