@@ -16,7 +16,7 @@ Nội dung này cũng hiện ở đầu trang **Cài đặt** trong app.
 
 | Lớp | Nằm ở đâu | Sửa được không |
 |---|---|---|
-| Chặn nội dung vị thành niên (`MINOR_BLOCK` trong mọi negative + loại từ cấm khỏi mọi prompt dương của graph cuối cùng (`guardGraph`) + mốc người lớn không bị negative triệt tiêu) | Danh sách từ: `config/minor_words.json`; logic: `ui/src/lib/reveal.ts`. Cả hai được đóng gói vào `ui/dist` lúc build | Không có trong `app.json` hay giao diện. Chỉ đổi được bằng cách sửa file rồi build lại. |
+| Chặn nội dung vị thành niên (mục `negative` thêm vào mọi negative + loại từ cấm khỏi mọi prompt dương của graph cuối cùng (`guardGraph`) + mốc người lớn không bị negative triệt tiêu) | Danh sách từ: `config/minor_words.json` (đọc mỗi lần tải trang); logic: `ui/src/lib/reveal.ts` | Không có trong `app.json` hay giao diện. Chỉ đổi được bằng cách sửa file. File thiếu hoặc hỏng thì app không chạy. |
 | Negative khoá thêm (tuỳ chọn; hiện chỉ chặn ảnh nhiều người / character sheet, **không** chặn nội dung lộ liễu) | `app.json` → `negative_locked.text` | Không sửa được từ giao diện. |
 | Negative mặc định | Cài đặt → Giá trị mặc định | Có. |
 

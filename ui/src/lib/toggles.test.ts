@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { buildPrompt, defaults, type AppConfig, type Graph, type Values } from './graph'
-import { MINOR_BLOCK, minorWordsIn } from './reveal'
+import { minorBlock, minorWordsIn } from './reveal'
 
 const cfg: AppConfig = JSON.parse(readFileSync(new URL('../../../app.json', import.meta.url), 'utf8'))
 
@@ -86,7 +86,7 @@ test.each([...MODES, { name: 'vary outside image', params: { ...VARY, outside: t
       for (const [id, n] of Object.entries(g)) {
         const text = n.class_type === 'CLIPTextEncode' ? (used.has(id) ? n.inputs.text : null) : n.inputs.wildcard
         if (typeof text !== 'string') continue
-        if (id === '5' || id === '64') expect(text, id).toContain(MINOR_BLOCK)
+        if (id === '5' || id === '64') expect(text, id).toContain(minorBlock())
         else expect(minorWordsIn(text), `${id} ${JSON.stringify(t)}`).toEqual([])
       }
     }

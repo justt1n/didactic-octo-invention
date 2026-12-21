@@ -1,5 +1,5 @@
 {
-  "_doc": "Từ liên quan tới trẻ vị thành niên. negative: luôn thêm vào mọi negative prompt. positive: regex (mỗi dòng một nhánh, không phân biệt hoa thường, khớp nguyên từ) bị xoá khỏi mọi prompt dương và báo lỗi khi lưu. File được đóng gói vào ui/dist lúc build: sửa xong phải chạy `pnpm build` (trong ui/) và `pnpm vitest run`. Mọi từ trong negative phải khớp một dòng của positive (có test kiểm tra).",
+  "_doc": "Từ liên quan tới trẻ vị thành niên. negative: luôn thêm vào mọi negative prompt. positive: regex (mỗi dòng một nhánh, không phân biệt hoa thường, khớp nguyên từ) bị xoá khỏi mọi prompt dương và báo lỗi khi lưu mặc định. Sửa xong chỉ cần tải lại trang /xianxia/, không cần build. Trong JSON, dấu \\ của regex viết thành \\\\ (\\\\w, \\\\d). File lỗi (JSON hỏng, regex sai, từ negative không khớp dòng positive nào) thì app báo lỗi và không chạy.",
   "negative": [
     "child",
     "kid",

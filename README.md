@@ -39,6 +39,8 @@ Giao diện đã build sẵn trong `ui/dist`, không cần Node.js để chạy.
   lần tải trang, không cần build.
 - Những gì người dùng chỉnh trong trang Cài đặt được lưu ở `ComfyUI/user/default/xianxia_*.json`, không ghi vào `app.json`, nên
   `git pull` không bị đè.
+- `config/minor_words.json`: danh sách từ chặn liên quan tới trẻ vị thành niên. Đọc lại mỗi lần tải trang như `app.json`;
+  file hỏng thì app báo lỗi và không chạy.
 - Thang độ gợi cảm: [REVEAL.md](REVEAL.md), [HUONG_DAN_THEM_BAC.md](HUONG_DAN_THEM_BAC.md).
 
 ## Phát triển giao diện
@@ -62,8 +64,8 @@ pnpm build        # build lại ui/dist; commit ui/dist cùng thay đổi
 ## An toàn nội dung
 
 Đọc [MIEN_TRU_TRACH_NHIEM.md](MIEN_TRU_TRACH_NHIEM.md) trước khi dùng. Tóm tắt: chỉ nhân vật người trưởng thành, hư cấu; mọi graph
-app gửi đi đều qua bước lọc từ liên quan tới trẻ vị thành niên (danh sách ở `config/minor_words.json`, logic ở
-`ui/src/lib/reveal.ts` → `guardGraph`; sửa danh sách xong phải `pnpm build`). Đây là bộ lọc theo danh
+app gửi đi đều qua bước lọc từ liên quan tới trẻ vị thành niên (danh sách ở `config/minor_words.json`, sửa xong tải lại
+trang là có hiệu lực; logic ở `ui/src/lib/reveal.ts` → `guardGraph`). Đây là bộ lọc theo danh
 sách từ, không phải bộ phân loại ảnh, và không áp dụng cho graph tự chạy trong tab ComfyUI.
 
 ## Giấy phép

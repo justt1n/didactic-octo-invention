@@ -1,5 +1,4 @@
 import type { AppConfig, Graph, Values } from './graph'
-import minorWords from '../../../config/minor_words.json'
 import { valueOf } from './prompt'
 
 /**
@@ -31,12 +30,56 @@ export const REVEAL_NODES = { level: '20', tier: '21', weight: '22', tags: '23',
 const round2 = (x: number) => Math.round(x * 100) / 100
 
 /**
- * Always in the negative and never allowed in a positive prompt, whatever app.json or Settings say. The list lives in
- * ../../../config/minor_words.json and is bundled at build time, so no app.json edit and no Settings page can drop it.
+ * Minor-related words: always in the negative, never allowed in a positive prompt, whatever app.json or Settings say.
+ * Read at page load from config/minor_words.json (route /xianxia/minor_words.json, App.tsx), so an edit applies on
+ * reload. Nothing works before it is loaded: a missing or broken list stops the app instead of running unfiltered.
  */
-export const MINOR_BLOCK = minorWords.negative.join(', ')
+export type MinorWords = { negative: string[]; positive: string[] }
 // ponytail: word list, not a classifier; a misspelling or a synonym not listed here still gets through
-const MINOR_WORDS = new RegExp(`\\b(?:${minorWords.positive.join('|')})(?:-like)?\\b`, 'gi')
+let minor: { block: string; re: RegExp } | null = null
+
+const minorRe = (positive: string[]) => new RegExp(`\\b(?:${positive.join('|')})(?:-like)?\\b`, 'gi')
+
+/** Problems with a minor word list, worded for the person editing the file; empty when it is usable. */
+export function minorWordsErrors(w: unknown): string[] {
+  const list = (k: string) => {
+    const v = (w as Record<string, unknown> | null)?.[k]
+    return Array.isArray(v) && v.length && v.every((x) => typeof x === 'string' && x.trim()) ? (v as string[]) : null
+  }
+  const [negative, positive] = [list('negative'), list('positive')]
+  const errs: string[] = []
+  if (!negative) errs.push('"negative" phải là danh sách chuỗi, không rỗng.')
+  if (!positive) errs.push('"positive" phải là danh sách chuỗi, không rỗng.')
+  if (!negative || !positive) return errs
+  positive.forEach((p, i) => {
+    try {
+      if (new RegExp(`^(?:${p})$`).test('')) errs.push(`positive dòng ${i + 1} ("${p}") khớp cả chuỗi rỗng.`)
+    } catch (e) {
+      errs.push(`positive dòng ${i + 1} ("${p}") không phải regex hợp lệ: ${(e as Error).message}`)
+    }
+  })
+  if (errs.length) return errs
+  const re = minorRe(positive)
+  // every negative word must also be cut from positives, so the two lists cannot drift apart
+  for (const n of negative) if (plain(n).replace(re, '').trim()) errs.push(`negative "${n}" không khớp dòng nào trong positive.`)
+  return errs
+}
+
+/** Use this list from now on; throws with every problem when it is not usable. */
+export function setMinorWords(w: unknown) {
+  const errs = minorWordsErrors(w)
+  if (errs.length) throw new Error(`config/minor_words.json: ${errs.join(' ')}`)
+  const { negative, positive } = w as MinorWords
+  minor = { block: negative.join(', '), re: minorRe(positive) }
+}
+
+const loaded = () => {
+  if (!minor) throw new Error('Chưa nạp config/minor_words.json')
+  return minor
+}
+
+/** The negative block (config "negative"), as appended to every negative prompt. */
+export const minorBlock = () => loaded().block
 /** Words that make the subject an adult; a negative must not carry them, or it would cancel the adult anchors. */
 const ADULT_WORDS = /\b(?:adults?|mature|wom[ae]n|grown(?:[ -]?ups?)?)\b/gi
 
@@ -58,14 +101,14 @@ const tidy = (text: string) =>
     .trim()
 
 /** Minor-related words found in a positive prompt text (lower case, each once). */
-export const minorWordsIn = (text: string) => [...new Set((plain(text).match(MINOR_WORDS) ?? []).map((w) => w.toLowerCase()))]
+export const minorWordsIn = (text: string) => [...new Set((plain(text).match(loaded().re) ?? []).map((w) => w.toLowerCase()))]
 
 /** Positive prompt text, plain (see above), with minor-related words cut out. */
-export const withoutMinorWords = (text: string) => tidy(plain(text).replace(MINOR_WORDS, ''))
+export const withoutMinorWords = (text: string) => tidy(plain(text).replace(loaded().re, ''))
 
 /**
  * Last pass over a finished graph, whatever wrote its prompts (fields, catalog, toggles, transforms, previews): every
- * text the model reads as a positive loses minor words, every negative carries MINOR_BLOCK. A clean text is left as is.
+ * text the model reads as a positive loses minor words, every negative carries the block. A clean text is left as is.
  */
 export function guardGraph(g: Graph) {
   const neg = new Set<string>()
@@ -83,7 +126,7 @@ export function guardGraph(g: Graph) {
     if (!key) continue
     const text = String(valueOf(g, n.inputs[key]) ?? '')
     if (key === 'text' && neg.has(id)) {
-      if (!text.includes(MINOR_BLOCK)) n.inputs.text = [text, MINOR_BLOCK].filter(Boolean).join(', ')
+      if (!text.includes(minorBlock())) n.inputs.text = [text, minorBlock()].filter(Boolean).join(', ')
     } else if (minorWordsIn(text).length) n.inputs[key] = withoutMinorWords(text)
   }
 }
@@ -189,7 +232,7 @@ export class RevealScale {
 
   /** Text appended to every negative: the minor block from code, then app.json's own list. */
   lockText() {
-    return [MINOR_BLOCK, this.lock.text.trim()].filter(Boolean).join(', ')
+    return [minorBlock(), this.lock.text.trim()].filter(Boolean).join(', ')
   }
 
   /**

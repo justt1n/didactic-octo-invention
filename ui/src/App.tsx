@@ -76,7 +76,7 @@ import {
   type Values,
 } from '@/lib/graph'
 import { PREVIEW_PREFIX, previewFiles, previewKey, previewPrompt } from '@/lib/preview'
-import { levelMaxOf, revealErrors, type RevealTier } from '@/lib/reveal'
+import { levelMaxOf, revealErrors, setMinorWords, type RevealTier } from '@/lib/reveal'
 
 /** Hidden fields naming input images (draft to finish, image + mask to edit); a fresh generate clears them all. */
 const INPUT_IMAGES = ['draft_image', 'edit_full', 'edit_image', 'edit_mask', 'up_image', 'var_image'] as const
@@ -165,12 +165,15 @@ export default function App() {
   const [loadError, setLoadError] = useState('')
 
   useEffect(() => {
-    const app = fetch('/xianxia/app.json').then((r) => (r.ok ? r.json() : Promise.reject(new Error(`app.json: HTTP ${r.status}`))))
+    const json = (name: string) => fetch(`/xianxia/${name}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${name}: HTTP ${r.status}`))))
+    const app = json('app.json')
+    // required: without the minor word list the app does not start (setMinorWords throws on a broken file)
+    const minor = json('minor_words.json').then(setMinorWords)
     const edited = loadReveal().catch(() => null)
     const defs = loadDefaults().catch(() => null)
     const tagsEdited = loadTags().catch(() => null)
-    Promise.all([app, edited, defs, tagsEdited])
-      .then(([c, r, d, t]: [AppConfig, Awaited<typeof edited>, DefaultsOverride | null, TagsOverride | null]) => {
+    Promise.all([app, edited, defs, tagsEdited, minor])
+      .then(([c, r, d, t]: [AppConfig, Awaited<typeof edited>, DefaultsOverride | null, TagsOverride | null, void]) => {
         setBase(c)
         setOverrides(d)
         setTags(t)

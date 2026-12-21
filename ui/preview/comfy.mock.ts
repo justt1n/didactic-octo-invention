@@ -1,16 +1,18 @@
 // Stand-in for src/lib/comfy.ts used only by the design-preview build (preview/vite.config.ts).
 // No ComfyUI server: characters, gallery and generation are simulated; images are drawn placeholders.
 import appConfig from '../../app.json'
+import minorWords from '../../config/minor_words.json'
 import type { Graph, Values } from '../src/lib/graph'
 
 document.documentElement.classList.add('dark')
 
 // the app fetches its config from the ComfyUI route; answer it from the bundled copy
 const realFetch = window.fetch.bind(window)
-window.fetch = ((input: RequestInfo | URL, init?: RequestInit) =>
-  String(input).endsWith('/xianxia/app.json')
-    ? Promise.resolve(new Response(JSON.stringify(appConfig), { headers: { 'Content-Type': 'application/json' } }))
-    : realFetch(input, init)) as typeof fetch
+const bundled: Record<string, unknown> = { '/xianxia/app.json': appConfig, '/xianxia/minor_words.json': minorWords }
+window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+  const hit = Object.keys(bundled).find((k) => String(input).endsWith(k))
+  return hit ? Promise.resolve(new Response(JSON.stringify(bundled[hit]), { headers: { 'Content-Type': 'application/json' } })) : realFetch(input, init)
+}) as typeof fetch
 
 export const clientId = 'preview'
 export type ImageRef = { filename: string; subfolder: string; type: string }

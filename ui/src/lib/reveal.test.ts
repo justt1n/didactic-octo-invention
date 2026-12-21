@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { buildPrompt, defaults, type AppConfig } from './graph'
-import { RevealScale, minorWordsIn, revealErrors, revealOf, withoutMinorWords, type RevealTier } from './reveal'
+import { RevealScale, minorWordsErrors, minorWordsIn, revealErrors, revealOf, setMinorWords, withoutMinorWords, type RevealTier } from './reveal'
 
 const cfg: AppConfig = JSON.parse(readFileSync(new URL('../../../app.json', import.meta.url), 'utf8'))
 const scale = revealOf(cfg)
@@ -149,4 +149,16 @@ test('a negative cannot cancel the adult anchors', () => {
     expect(text.endsWith(lock), text).toBe(true)
     expect(text).not.toMatch(/adult|mature|woman|women|grown/i)
   }
+})
+
+test('a broken minor word file is refused with a readable reason, and the list in use stays', () => {
+  const ok = JSON.parse(readFileSync(new URL('../../../config/minor_words.json', import.meta.url), 'utf8'))
+  expect(minorWordsErrors(ok)).toEqual([])
+  expect(minorWordsErrors(null)).toHaveLength(2)
+  expect(minorWordsErrors({ ...ok, positive: [] })).toEqual(['"positive" phải là danh sách chuỗi, không rỗng.'])
+  expect(minorWordsErrors({ ...ok, positive: [...ok.positive, 'loli('] })[0]).toMatch(/dòng \d+ \("loli\("\) không phải regex hợp lệ/)
+  expect(minorWordsErrors({ ...ok, positive: [...ok.positive, 'x*'] })[0]).toMatch(/chuỗi rỗng/)
+  expect(minorWordsErrors({ ...ok, negative: [...ok.negative, 'cat'] })).toEqual(['negative "cat" không khớp dòng nào trong positive.'])
+  expect(() => setMinorWords({ ...ok, positive: ['loli('] })).toThrow(/minor_words\.json/)
+  expect(minorWordsIn('loli, cat')).toEqual(['loli'])
 })

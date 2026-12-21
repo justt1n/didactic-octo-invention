@@ -29,6 +29,12 @@ async def config(request):
     return web.FileResponse(os.path.join(HERE, "app.json"), headers={"Cache-Control": "no-cache"})
 
 
+@routes.get("/xianxia/minor_words.json")
+async def minor_words(request):
+    # same: read per request, so an edit of the list applies on page reload
+    return web.FileResponse(os.path.join(HERE, "config", "minor_words.json"), headers={"Cache-Control": "no-cache"})
+
+
 @routes.post("/xianxia/delete")
 async def delete(request):
     """Delete app outputs by bare filename. Only this app's own PNGs: no paths, no other prefixes."""

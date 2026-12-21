@@ -71,7 +71,7 @@ reveal_gain ─────► 47 PrimitiveFloat ──► 22.b
 ## Negative khoá
 
 Mọi negative (node 5 và 64) đều được nối thêm, ở **cuối**, sau mọi giá trị trong form, với cùng trọng số với cụm tag hở của lượt đó:
-1. **Danh sách chặn vị thành niên.** Danh sách từ nằm ở `config/minor_words.json` (`MINOR_BLOCK` = mục `negative`), được đóng gói vào `ui/dist` lúc build; không có trong `app.json` hay giao diện.
+1. **Danh sách chặn vị thành niên.** Danh sách từ nằm ở `config/minor_words.json` (mục `negative` = khối negative luôn thêm vào), đọc lại mỗi lần tải trang; không có trong `app.json` hay giao diện.
 2. **`negative_locked.text` trong `app.json`**: danh sách thêm, tuỳ chọn, giao diện không sửa được. **Hiện đang rỗng**, nên app không có lớp chặn nội dung lộ liễu nào; mức hở do thang độ gợi cảm quyết định.
 
 Trước khi gửi sang ComfyUI, `RevealScale.applyTo` còn:
