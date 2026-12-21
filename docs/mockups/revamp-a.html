@@ -1,0 +1,1075 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Tiên Hiệp Studio · mockup hướng A</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link
+  href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=JetBrains+Mono:wght@400;500&display=swap&subset=vietnamese"
+  rel="stylesheet"
+/>
+<!--
+  Static mockup of the "direction A" revamp: image-first canvas, floating prompt dock, inspector on the right,
+  edit / upscale / vary as modes of the viewer. Images load from a local ComfyUI at 127.0.0.1:8188 (output
+  files xianxia_app_00040..00132); without it, tiles fall back to placeholders. Captions and metadata are fake.
+-->
+<style>
+  /* ---------- themes ---------- */
+  :root,
+  [data-theme='tuvan'] {
+    --bg: #15121c;
+    --surface: #1c1826;
+    --surface-2: #272135;
+    --line: rgba(214, 200, 255, 0.09);
+    --text: #ece7f3;
+    --muted: #9c93b0;
+    --state: #c3b1f2;
+    --state-soft: rgba(195, 177, 242, 0.14);
+    --seal: #cf4a3c;
+    --seal-ink: #fff3ee;
+    --gold: #cdb07a;
+    --glass: rgba(28, 24, 38, 0.78);
+    --shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.7);
+    color-scheme: dark;
+  }
+  [data-theme='mangoc'] {
+    --bg: #0e1314;
+    --surface: #151c1d;
+    --surface-2: #1e2829;
+    --line: rgba(190, 235, 220, 0.08);
+    --text: #e4ece8;
+    --muted: #8b9c96;
+    --state: #80c9ad;
+    --state-soft: rgba(128, 201, 173, 0.14);
+    --seal: #c9533f;
+    --seal-ink: #fff3ee;
+    --gold: #c4a86e;
+    --glass: rgba(21, 28, 29, 0.8);
+    --shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.75);
+    color-scheme: dark;
+  }
+  [data-theme='suongsom'] {
+    --bg: #e6eae8;
+    --surface: #f5f7f6;
+    --surface-2: #dbe1de;
+    --line: rgba(20, 40, 35, 0.11);
+    --text: #1b2321;
+    --muted: #5f6b67;
+    --state: #2c7a65;
+    --state-soft: rgba(44, 122, 101, 0.12);
+    --seal: #b8392d;
+    --seal-ink: #fff6f2;
+    --gold: #93733a;
+    --glass: rgba(245, 247, 246, 0.82);
+    --shadow: 0 24px 50px -24px rgba(30, 50, 45, 0.35);
+    color-scheme: light;
+  }
+
+  /* ---------- base ---------- */
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 400 14px/1.5 'Be Vietnam Pro', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    transition: background 0.3s, color 0.3s;
+  }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  button { cursor: pointer; background: none; border: 0; padding: 0; }
+  :focus-visible { outline: 2px solid var(--state); outline-offset: 2px; border-radius: 6px; }
+  svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .display { font-family: 'Cormorant Garamond', serif; font-weight: 600; letter-spacing: 0.005em; }
+  .mono { font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+  .muted { color: var(--muted); }
+  [hidden] { display: none !important; }
+
+  /* ---------- shell ---------- */
+  .app { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; height: 100svh; }
+
+  .rail { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 0 14px; border-right: 1px solid var(--line); }
+  .brand {
+    display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 18px;
+    background: var(--seal); color: var(--seal-ink); border-radius: 7px;
+    font: 600 22px/1 'Songti SC', 'STSong', 'Noto Serif SC', serif;
+    box-shadow: inset 0 0 0 3px var(--seal), inset 0 0 0 4.5px color-mix(in srgb, var(--seal-ink) 55%, transparent);
+  }
+  .nav {
+    display: flex; flex-direction: column; align-items: center; gap: 4px; width: 64px; padding: 9px 0 7px;
+    border-radius: 12px; color: var(--muted); font-size: 10.5px; line-height: 1.2; transition: color 0.15s, background 0.15s;
+  }
+  .nav svg.i { width: 21px; height: 21px; }
+  .nav:hover { color: var(--text); background: var(--surface); }
+  .nav[aria-current='page'] { color: var(--text); background: var(--surface-2); }
+  .nav[aria-current='page'] svg.i { color: var(--state); }
+  .nav .badge { font-size: 9.5px; color: var(--seal); font-weight: 600; }
+  .rail .spacer { flex: 1; }
+  .swatches { display: flex; flex-direction: column; gap: 7px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .swatch { width: 18px; height: 18px; border-radius: 50%; box-shadow: 0 0 0 1px var(--line); }
+  .swatch[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--state); }
+
+  /* ---------- stage ---------- */
+  .stage { position: relative; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .stage::after {
+    content: ''; position: absolute; inset: auto 0 0 0; height: 190px; pointer-events: none; z-index: 2;
+    background: linear-gradient(to bottom, transparent, var(--bg) 78%);
+  }
+  .topbar { display: flex; align-items: center; gap: 10px; padding: 14px 24px 10px; min-height: 62px; }
+  .search {
+    display: flex; align-items: center; gap: 8px; width: 220px; height: 36px; padding: 0 12px;
+    background: var(--surface); border-radius: 10px; color: var(--muted);
+  }
+  .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); }
+  .filters { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; flex: 1; min-width: 0; mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); padding-right: 32px; }
+  .filter { padding: 6px 11px; border-radius: 999px; color: var(--muted); white-space: nowrap; font-size: 13px; }
+  .filter:hover { color: var(--text); }
+  .filter[aria-pressed='true'] { color: var(--text); background: var(--surface-2); }
+  .seg { display: inline-flex; padding: 3px; gap: 2px; background: var(--surface); border-radius: 9px; }
+  .seg button { padding: 4px 10px; border-radius: 6px; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+  .seg button[aria-pressed='true'] { background: var(--surface-2); color: var(--text); }
+  .select {
+    height: 32px; padding: 0 28px 0 10px; border: 0; border-radius: 8px; background: var(--surface); color: var(--text); font-size: 13px;
+    appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    background-position: calc(100% - 15px) 14px, calc(100% - 10px) 14px; background-size: 5px 5px; background-repeat: no-repeat;
+  }
+  .selbar { display: flex; align-items: center; gap: 8px; flex: 1; }
+  .selbar strong { font-weight: 600; margin-right: 8px; }
+
+  .scroll { flex: 1; overflow-y: auto; padding: 0 24px 240px; }
+  .group { margin-top: 18px; }
+  .group-h { display: flex; align-items: baseline; gap: 10px; margin: 0 2px 10px; }
+  .group-h h2 { margin: 0; font-size: 24px; font-style: italic; font-weight: 500; }
+  .group-h span { color: var(--muted); font-size: 12px; }
+
+  /* justified rows: every image keeps (roughly) its ratio */
+  .grid { --row: 200px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .grid::after { content: ''; flex-grow: 999; }
+  [data-size='s'] .grid { --row: 140px; }
+  [data-size='l'] .grid { --row: 300px; }
+  .tile {
+    --r: 0.684; position: relative; height: var(--row); flex: var(--r) 1 calc(var(--r) * var(--row)); max-width: calc(var(--r) * var(--row) * 1.6);
+    border-radius: 8px; overflow: hidden; background: var(--surface); cursor: zoom-in;
+  }
+  .tile img, .tile .ph { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  .tile:hover img { transform: scale(1.025); }
+  .ph {
+    display: grid !important; place-items: center; color: color-mix(in srgb, var(--text) 18%, transparent);
+    font: 600 40px 'Songti SC', serif; background: radial-gradient(120% 90% at 30% 20%, var(--surface-2), var(--surface));
+  }
+  .tile .cap {
+    position: absolute; inset: auto 0 0 0; padding: 28px 10px 8px; font-size: 12px; color: #fff;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.72), transparent); opacity: 0; transition: opacity 0.2s;
+  }
+  .tile .acts { position: absolute; top: 6px; right: 6px; display: flex; gap: 4px; opacity: 0; transition: opacity 0.2s; }
+  .tile .acts button, .tile .check {
+    display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: #fff;
+    background: rgba(10, 8, 14, 0.55); backdrop-filter: blur(8px);
+  }
+  .tile .acts button:hover { background: rgba(10, 8, 14, 0.8); }
+  .tile .acts svg.i { width: 15px; height: 15px; }
+  .tile .check { position: absolute; top: 6px; left: 6px; opacity: 0; transition: opacity 0.2s; }
+  .tile .check svg.i { width: 14px; height: 14px; opacity: 0; }
+  .tile.sel { box-shadow: 0 0 0 2px var(--state); }
+  .tile.sel .check { opacity: 1; background: var(--state); color: var(--bg); }
+  .tile.sel .check svg.i { opacity: 1; }
+  .tile:hover .cap, .tile:hover .acts, .tile:hover .check, .tile:focus-within .acts, .tile:focus-within .check { opacity: 1; }
+  .tile .tag {
+    position: absolute; left: 7px; bottom: 7px; padding: 1px 6px; border-radius: 5px; font-size: 10.5px; letter-spacing: 0.02em;
+    color: rgba(255, 255, 255, 0.85); background: rgba(10, 8, 14, 0.45); backdrop-filter: blur(6px);
+  }
+  .tile:hover .tag { opacity: 0; }
+  .tile .fav { position: absolute; right: 8px; bottom: 7px; color: var(--gold); }
+  .tile .fav svg.i { width: 15px; height: 15px; fill: currentColor; }
+  .tile:hover .fav { opacity: 0; }
+
+  /* running / waiting tiles: the picture "bleeds in" like ink as the job progresses */
+  .tile.run img { filter: blur(calc((1 - var(--p, 0)) * 22px)) saturate(calc(0.3 + var(--p, 0) * 0.7)); transform: scale(1.12); }
+  .tile.run .veil, .tile.wait .veil {
+    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    color: #fff; font-size: 12.5px; text-align: center; background: rgba(10, 8, 14, calc(0.45 - var(--p, 0) * 0.3));
+  }
+  .tile.run .veil b { font-weight: 600; font-size: 13px; }
+  .tile.run .bar { position: absolute; inset: auto 0 0 0; height: 2px; background: var(--state); transform-origin: left; transform: scaleX(var(--p, 0)); }
+  .tile.wait { background: var(--surface); cursor: default; }
+  .tile.wait .veil { color: var(--muted); background: none; border: 1px dashed var(--line); border-radius: 8px; }
+  .tile.fresh img { animation: bleed 1.4s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  @keyframes bleed { from { filter: blur(16px) saturate(0.4); opacity: 0.5; } to { filter: none; opacity: 1; } }
+
+  /* ---------- prompt dock ---------- */
+  .dock {
+    position: absolute; z-index: 5; left: 50%; bottom: 20px; transform: translateX(-50%); width: min(880px, calc(100% - 40px));
+    background: var(--glass); backdrop-filter: blur(22px) saturate(1.3); border: 1px solid var(--line); border-radius: 18px;
+    box-shadow: var(--shadow); padding: 12px 12px 12px 16px; overflow: visible;
+  }
+  .dock .progress { position: absolute; top: -1px; left: 18px; right: 18px; height: 2px; border-radius: 2px; background: var(--state); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform 0.2s linear; }
+  .status { display: flex; align-items: center; gap: 8px; margin: -2px 0 6px; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .status .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--state); animation: pulse 1.4s infinite; }
+  .status b { color: var(--text); font-weight: 500; }
+  .status .cancel { margin-left: auto; font-size: 12px; color: var(--muted); }
+  .status .cancel:hover { color: var(--seal); }
+  @keyframes pulse { 50% { opacity: 0.35; } }
+  .dock-body { display: flex; gap: 14px; align-items: flex-end; }
+  .dock-main { flex: 1; min-width: 0; }
+  .dock textarea {
+    width: 100%; min-height: 48px; max-height: 160px; resize: none; border: 0; outline: 0; background: none; padding: 4px 0 8px;
+    font-size: 15px; line-height: 1.5; color: var(--text);
+  }
+  .dock textarea::placeholder { color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px; border-radius: 9px;
+    background: var(--surface-2); font-size: 13px; white-space: nowrap; transition: background 0.15s;
+  }
+  .chip:hover { background: color-mix(in srgb, var(--surface-2) 70%, var(--text) 8%); }
+  .chip svg.i { width: 15px; height: 15px; color: var(--muted); }
+  .chip img { width: 22px; height: 22px; margin-left: -6px; border-radius: 50%; object-fit: cover; object-position: top; }
+  .chip.ghost { background: none; color: var(--muted); }
+  .chip.ghost:hover { color: var(--text); background: var(--surface-2); }
+  #tuneSlot { align-self: flex-end; }
+  #tuneSlot .chip { height: 40px; padding: 0 12px; }
+  .chip#tune[aria-pressed='true'] { color: var(--state); background: var(--state-soft); }
+  .chip[aria-expanded='true'] { box-shadow: inset 0 0 0 1px var(--state); }
+  .chip .n { min-width: 17px; height: 17px; padding: 0 5px; border-radius: 9px; background: var(--state); color: var(--bg); font-size: 10.5px; font-weight: 600; line-height: 17px; }
+  .ratio { display: inline-block; border: 1.6px solid currentColor; border-radius: 2px; }
+
+  /* the seal: brand mark and the one "do it" button */
+  .seal {
+    position: relative; flex: none; display: grid; place-items: center; align-content: center; gap: 1px; width: 66px; height: 66px;
+    border-radius: 10px; background: var(--seal); color: var(--seal-ink); line-height: 1.1;
+    box-shadow: inset 0 0 0 4px var(--seal), inset 0 0 0 5.5px color-mix(in srgb, var(--seal-ink) 50%, transparent), 0 10px 24px -10px var(--seal);
+    transition: transform 0.12s, filter 0.15s;
+  }
+  .seal:hover { filter: brightness(1.08); }
+  .seal b { font-size: 16px; font-weight: 600; letter-spacing: 0.01em; }
+  .seal small { font-size: 10.5px; opacity: 0.85; }
+  .seal::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 0 var(--seal); opacity: 0; }
+  .seal.pressed { animation: stamp 0.42s cubic-bezier(0.3, 0.7, 0.3, 1); }
+  .seal.pressed::after { animation: ink 0.7s ease-out; }
+  @keyframes stamp { 0% { transform: none; } 35% { transform: scale(0.88) rotate(-3deg); } 100% { transform: none; } }
+  @keyframes ink { 0% { opacity: 0.55; box-shadow: 0 0 0 0 var(--seal); } 100% { opacity: 0; box-shadow: 0 0 0 22px var(--seal); } }
+
+  /* popovers from dock chips open upwards */
+  .pop {
+    position: fixed; z-index: 30; min-width: 220px; max-width: 340px; max-height: 60vh; overflow: auto; padding: 6px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow);
+    animation: rise 0.16s ease-out;
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+  .pop .lbl { padding: 8px 10px 4px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+  .opt { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; border-radius: 8px; text-align: left; font-size: 13.5px; }
+  .opt:hover { background: var(--surface-2); }
+  .opt[aria-checked='true'] { color: var(--state); }
+  .opt img { width: 30px; height: 30px; border-radius: 6px; object-fit: cover; object-position: top; }
+  .opt .hint { margin-left: auto; font-size: 11.5px; color: var(--muted); }
+  .pop hr { border: 0; border-top: 1px solid var(--line); margin: 5px 4px; }
+  .pop textarea { width: 100%; min-height: 60px; resize: vertical; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: 13px; }
+
+  /* reveal ladder */
+  .ladder { padding: 10px 10px 6px; width: 320px; }
+  .ladder .val { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
+  .ladder .val b { font: 600 34px/1 'Cormorant Garamond', serif; }
+  .ladder .tiers { display: flex; gap: 2px; margin-top: 10px; }
+  .ladder .tiers span { flex: 1; height: 4px; border-radius: 2px; background: var(--surface-2); }
+  .ladder .tiers span.on { background: linear-gradient(90deg, var(--state), var(--seal)); background-size: 600% 100%; }
+  .ladder .names { display: flex; justify-content: space-between; margin-top: 6px; font-size: 10.5px; color: var(--muted); }
+  input[type='range'] { width: 100%; accent-color: var(--state); }
+
+  /* ---------- inspector ---------- */
+  .inspector { width: 0; overflow: hidden; border-left: 1px solid transparent; transition: width 0.25s ease; }
+  .inspector.open { width: 348px; border-left-color: var(--line); }
+  .insp-inner { width: 348px; height: 100%; overflow-y: auto; padding: 18px 18px 40px; }
+  .insp-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .insp-h h2 { margin: 0; font-size: 26px; }
+  .iconbtn { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: var(--muted); }
+  .iconbtn:hover { background: var(--surface-2); color: var(--text); }
+  details { border-top: 1px solid var(--line); }
+  details > summary {
+    display: flex; align-items: center; gap: 10px; padding: 13px 2px; list-style: none; cursor: pointer;
+  }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary svg.i { color: var(--muted); }
+  details > summary .t { font-weight: 500; }
+  details > summary .s { margin-left: auto; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted); }
+  details > summary .s.on { color: var(--state); }
+  details[open] > summary .s { display: none; }
+  details > div { padding: 0 2px 16px; display: grid; gap: 14px; }
+  .field > label, .field > .l { display: block; margin-bottom: 6px; font-size: 12px; color: var(--muted); }
+  .pills { display: flex; flex-wrap: wrap; gap: 5px; }
+  .pill { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
+  .pill:hover { color: var(--text); border-color: color-mix(in srgb, var(--text) 25%, transparent); }
+  .pill[aria-pressed='true'] { color: var(--text); background: var(--state-soft); border-color: color-mix(in srgb, var(--state) 55%, transparent); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .row small { display: block; color: var(--muted); font-size: 11.5px; }
+  .switch { position: relative; width: 36px; height: 20px; flex: none; border-radius: 10px; background: var(--surface-2); transition: background 0.15s; }
+  .switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); transition: transform 0.15s, background 0.15s; }
+  .switch[aria-checked='true'] { background: var(--state); }
+  .switch[aria-checked='true']::after { transform: translateX(16px); background: var(--bg); }
+  .input { width: 100%; height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); outline: 0; }
+  .input:focus { border-color: var(--state); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 34px; padding: 0 13px; border-radius: 8px; background: var(--surface-2); font-size: 13px; white-space: nowrap; }
+  .btn:hover { background: color-mix(in srgb, var(--surface-2) 70%, var(--text) 10%); }
+  .btn svg.i { width: 15px; height: 15px; }
+  .btn.primary { background: var(--state); color: var(--bg); font-weight: 600; }
+  .btn.primary:hover { filter: brightness(1.07); }
+  .btn.quiet { background: none; color: var(--muted); }
+  .btn.quiet:hover { color: var(--text); background: var(--surface-2); }
+  .prompt-box { padding: 10px 12px; border-radius: 8px; background: var(--bg); color: var(--muted); line-height: 1.55; white-space: pre-wrap; word-break: break-word; }
+  .prompt-box em { font-style: normal; color: var(--text); }
+  .saved { display: flex; flex-wrap: wrap; gap: 6px; }
+  .saved button { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border-radius: 999px; background: var(--surface-2); font-size: 12.5px; }
+  .saved img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
+
+  /* ---------- characters workspace ---------- */
+  .cast { display: flex; gap: 12px; overflow-x: auto; padding: 4px 2px 8px; }
+  .card { flex: none; width: 132px; text-align: left; }
+  .card .pt { position: relative; width: 132px; height: 176px; border-radius: 10px; overflow: hidden; background: var(--surface); box-shadow: 0 0 0 1px var(--line); transition: box-shadow 0.15s; }
+  .card .pt img, .card .pt .ph { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+  .card[aria-pressed='true'] .pt { box-shadow: 0 0 0 2px var(--state); }
+  .card .nm { display: block; margin-top: 7px; font: 600 19px/1.1 'Cormorant Garamond', serif; }
+  .card .ct { font-size: 11.5px; color: var(--muted); }
+  .card.new .pt { display: grid; place-items: center; background: none; box-shadow: none; border: 1px dashed color-mix(in srgb, var(--text) 22%, transparent); color: var(--muted); }
+  .ws-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 18px 0 14px; }
+  .commit { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px; margin-bottom: 14px; border-radius: 12px; background: var(--surface); }
+  .commit img { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; object-position: top; }
+  .commit .input { width: 240px; }
+  .wardrobe { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin-bottom: 18px; }
+  .wardrobe button { position: relative; aspect-ratio: 3 / 4; border-radius: 10px; overflow: hidden; background: var(--surface); }
+  .wardrobe img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+  .wardrobe span { position: absolute; inset: auto 0 0 0; padding: 22px 9px 7px; text-align: left; color: #fff; font-size: 12px; background: linear-gradient(to top, rgba(0, 0, 0, 0.75), transparent); }
+  .wardrobe button[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--state); }
+
+  /* ---------- viewer ---------- */
+  .viewer { position: fixed; inset: 0; z-index: 40; display: grid; grid-template-columns: minmax(0, 1fr) 372px; background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(14px); animation: fade 0.18s ease-out; }
+  @keyframes fade { from { opacity: 0; } }
+  .v-stage { position: relative; display: grid; place-items: center; padding: 56px 72px; min-width: 0; min-height: 0; }
+  .v-frame { position: relative; max-width: 100%; max-height: 100%; }
+  .v-frame img { display: block; max-width: 100%; max-height: calc(100svh - 112px); border-radius: 6px; box-shadow: var(--shadow); }
+  .v-frame .ph { width: min(52vh, 50vw); height: 76vh; border-radius: 6px; }
+  .v-frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 6px; cursor: crosshair; }
+  .v-top { position: absolute; top: 16px; left: 20px; right: 20px; display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .v-top .iconbtn { margin-left: auto; }
+  .v-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--text); background: var(--surface); }
+  .v-nav:hover { background: var(--surface-2); }
+  .v-nav.prev { left: 16px; }
+  .v-nav.next { right: 16px; }
+  .brushbar { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 5px; border-radius: 12px; background: var(--glass); backdrop-filter: blur(16px); border: 1px solid var(--line); }
+  .brushbar .iconbtn[aria-pressed='true'] { background: var(--state-soft); color: var(--state); }
+  .brushbar input { width: 110px; margin: 0 8px; }
+  .v-side { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); background: var(--surface); }
+  .v-tabs { display: flex; gap: 2px; padding: 14px 14px 0; border-bottom: 1px solid var(--line); }
+  .v-tabs button { padding: 8px 10px 11px; color: var(--muted); font-size: 13px; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .v-tabs button[aria-selected='true'] { color: var(--text); border-bottom-color: var(--state); }
+  .v-body { flex: 1; overflow-y: auto; padding: 18px; display: grid; gap: 16px; align-content: start; }
+  .v-body h3 { margin: 0; font-size: 27px; line-height: 1.1; }
+  .meta { display: grid; grid-template-columns: 96px 1fr; gap: 7px 12px; margin: 0; font-size: 13px; }
+  .meta dt { color: var(--muted); }
+  .meta dd { margin: 0; }
+  .v-actions { display: flex; align-items: center; gap: 4px; padding: 14px 18px; border-top: 1px solid var(--line); }
+  .v-actions .grow { flex: 1; }
+  .hint { font-size: 12px; color: var(--muted); }
+
+  /* ---------- settings dialog ---------- */
+  dialog { width: min(560px, calc(100% - 32px)); padding: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(4px); }
+  .dlg-h { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px 6px; }
+  .dlg-h h2 { margin: 0; font-size: 28px; }
+  .dlg-b { padding: 6px 20px 20px; display: grid; gap: 16px; }
+  .tierlist { display: grid; gap: 6px; }
+  .tierlist div { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 8px; background: var(--bg); font-size: 13px; }
+
+  /* ---------- small screens ---------- */
+  @media (max-width: 900px) {
+    .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    .topbar { flex-wrap: wrap; padding: 10px 12px 4px; }
+    .filters { order: 3; flex-basis: 100%; }
+    .scroll { padding: 0 12px 200px; }
+    .rail { flex-direction: row; justify-content: center; padding: 8px; border-right: 0; border-bottom: 1px solid var(--line); }
+    .brand { margin: 0 10px 0 0; width: 34px; height: 34px; font-size: 18px; }
+    .rail .spacer, .swatches { display: none; }
+    .search { width: auto; flex: 1; }
+    .inspector:not(.open) { display: none; }
+    .rail { overflow-x: auto; justify-content: flex-start; }
+    .nav { width: 58px; flex: none; }
+    .inspector.open { position: fixed; inset: 0 0 0 auto; z-index: 20; width: min(348px, 100%); background: var(--surface); }
+    .viewer { grid-template-columns: 1fr; grid-template-rows: 55svh 1fr; }
+    .v-stage { padding: 44px 12px 12px; }
+    .seal { width: 56px; height: 56px; }
+    .dock { left: 10px; right: 10px; width: auto; transform: none; bottom: 10px; padding: 10px; }
+    .dock-body { gap: 8px; }
+    .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body data-view="studio" data-size="m">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.4L19 10l-5.2 1.6L12 17l-1.8-5.4L5 10l5.2-1.6z" /><path d="M19 15l.7 2.1L22 18l-2.3.9L19 21l-.7-2.1L16 18l2.3-.9z" /></symbol>
+    <symbol id="i-dice" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4" /><circle cx="8.5" cy="8.5" r="1" /><circle cx="15.5" cy="15.5" r="1" /><circle cx="15.5" cy="8.5" r="1" /><circle cx="8.5" cy="15.5" r="1" /></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4" /><path d="M2 21v-1a7 7 0 0 1 14 0v1" /><path d="M16 3.5a4 4 0 0 1 0 8" /><path d="M22 21v-1a6 6 0 0 0-3.5-5.5" /></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4 21v-1a8 8 0 0 1 16 0v1" /></symbol>
+    <symbol id="i-flow" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2" /><rect x="13" y="13" width="8" height="8" rx="2" /><path d="M7 11v4a2 2 0 0 0 2 2h4" /></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.8 6.4.9-4.6 4.5 1.1 6.3L12 17.3l-5.7 3 1.1-6.3-4.6-4.5 6.4-.9z" /></symbol>
+    <symbol id="i-wand" viewBox="0 0 24 24"><path d="M15 4V2M15 16v-2M8 9h2M20 9h2M17.8 11.8 19 13M17.8 6.2 19 5M3 21l9-9M12.2 6.2 11 5" /></symbol>
+    <symbol id="i-reuse" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></symbol>
+    <symbol id="i-brush" viewBox="0 0 24 24"><path d="m9 12 8-8a2.8 2.8 0 1 1 4 4l-8 8" /><path d="M7 15c-1.7 0-3 1.3-3 3 0 1.3-2.5 1.5-2 2 1 1.1 2.5 2 4 2 2.2 0 4-1.8 4-4a3 3 0 0 0-3-3z" /></symbol>
+    <symbol id="i-eraser" viewBox="0 0 24 24"><path d="m7 21-4.3-4.3a1 1 0 0 1 0-1.4l10-10a1 1 0 0 1 1.4 0l5.6 5.6a1 1 0 0 1 0 1.4L13 19" /><path d="M22 21H7M5 11l9 9" /></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></symbol>
+    <symbol id="i-max" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M16 21h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" /></symbol>
+    <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6C13.6 6.6 14.8 6 16.1 6H22" /><path d="m18 2 4 4-4 4M2 6h1.9c1.5 0 2.9.9 3.6 2.2M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8M18 14l4 4-4 4" /></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" /></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12" /></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" /></symbol>
+    <symbol id="i-shirt" viewBox="0 0 24 24"><path d="M20.4 3.5 16 2a4 4 0 0 1-8 0L3.6 3.5a2 2 0 0 0-1.3 2.2l.6 3.5a1 1 0 0 0 1 .8H6v10a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V10h2.1a1 1 0 0 0 1-.8l.6-3.5a2 2 0 0 0-1.3-2.2z" /></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3a2.5 2.5 0 0 0 2.5 2.5z" /></symbol>
+    <symbol id="i-gauge" viewBox="0 0 24 24"><path d="m12 14 4-4" /><path d="M3.3 19a10 10 0 1 1 17.4 0" /></symbol>
+    <symbol id="i-images" viewBox="0 0 24 24"><rect x="3" y="5" width="14" height="14" rx="2" /><path d="M7 2h12a2 2 0 0 1 2 2v12" /><path d="m3 15 4-4 6 6" /></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></symbol>
+    <symbol id="i-scene" viewBox="0 0 24 24"><path d="m3 20 6-9 4 6 3-4 5 7z" /><circle cx="16" cy="6" r="2" /></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" /><path d="M9 9h6v6H9zM9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3" /></symbol>
+    <symbol id="i-scroll" viewBox="0 0 24 24"><path d="M8 21h12a2 2 0 0 0 2-2v-2H10v2a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v3h4" /><path d="M19 17V5a2 2 0 0 0-2-2H4" /></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" /></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7z" /><path d="m2 17 10 5 10-5M2 12l10 5 10-5" /></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8" /><path d="M21 3v5h-5" /></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></symbol>
+  </defs>
+</svg>
+
+<div class="app">
+  <nav class="rail" aria-label="Trang">
+    <div class="brand" title="Tiên Hiệp Studio">仙</div>
+    <button class="nav" data-view="studio" aria-current="page"><svg class="i"><use href="#i-spark" /></svg>Tạo ảnh<span class="badge" id="qbadge"></span></button>
+    <button class="nav" data-view="random"><svg class="i"><use href="#i-dice" /></svg>Ngẫu nhiên</button>
+    <button class="nav" data-view="chars"><svg class="i"><use href="#i-users" /></svg>Nhân vật</button>
+    <div class="spacer"></div>
+    <button class="nav" title="Mở ComfyUI editor (tab mới)"><svg class="i"><use href="#i-flow" /></svg>ComfyUI</button>
+    <button class="nav" id="openSettings"><svg class="i"><use href="#i-gear" /></svg>Cài đặt</button>
+    <div class="swatches" role="group" aria-label="Theme (chỉ có trong mockup)">
+      <button class="swatch" data-theme-pick="tuvan" title="Tử Vân · mây tím" style="background: linear-gradient(135deg, #272135 50%, #c3b1f2 50%)"></button>
+      <button class="swatch" data-theme-pick="mangoc" title="Mặc Ngọc · mực và ngọc" style="background: linear-gradient(135deg, #1e2829 50%, #80c9ad 50%)"></button>
+      <button class="swatch" data-theme-pick="suongsom" title="Sương Sớm · sáng" style="background: linear-gradient(135deg, #f5f7f6 50%, #2c7a65 50%)"></button>
+    </div>
+  </nav>
+
+  <main class="stage">
+    <header class="topbar" id="topbar">
+      <label class="search"><svg class="i"><use href="#i-search" /></svg><input placeholder="Tìm theo prompt, nhân vật, bộ đồ…" aria-label="Tìm ảnh" /></label>
+      <div class="filters" id="filters" role="group" aria-label="Lọc theo loại"></div>
+      <select class="select" aria-label="Lọc theo nhân vật"><option>Mọi nhân vật</option><option>Lam Nguyệt</option><option>Bạch Tuyết Y</option><option>Tử Yên</option></select>
+      <div class="seg" role="group" aria-label="Cỡ ảnh" id="sizes">
+        <button data-size="s">S</button><button data-size="m" aria-pressed="true">M</button><button data-size="l">L</button>
+      </div>
+    </header>
+
+    <div class="scroll" id="scroll">
+      <section id="chars" hidden></section>
+      <section id="stream"></section>
+    </div>
+
+    <div class="dock" id="dock">
+      <div class="progress" id="dockProgress"></div>
+      <div class="status" id="status" hidden></div>
+      <div class="dock-body">
+        <div class="dock-main">
+          <textarea id="prompt" rows="2" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'"></textarea>
+          <div class="chips" id="chips"></div>
+        </div>
+        <div id="tuneSlot"></div>
+        <button class="seal" id="seal" title="Tạo (⌘ ↵)"><b id="sealVerb">Tạo</b><small id="sealCount">4 ảnh</small></button>
+      </div>
+    </div>
+  </main>
+
+  <aside class="inspector" id="inspector" aria-label="Tinh chỉnh">
+    <div class="insp-inner" id="inspInner"></div>
+  </aside>
+</div>
+
+<div class="viewer" id="viewer" hidden role="dialog" aria-modal="true" aria-label="Xem ảnh"></div>
+
+<dialog id="settings">
+  <div class="dlg-h"><h2 class="display">Cài đặt</h2><button class="iconbtn" onclick="settings.close()" aria-label="Đóng"><svg class="i"><use href="#i-x" /></svg></button></div>
+  <div class="dlg-b">
+    <div class="field"><label for="colab">Địa chỉ Colab</label><div class="row"><input id="colab" class="input" placeholder="https://xxxx.trycloudflare.com" /><button class="btn">Kiểm tra</button></div></div>
+    <div class="row"><div>Ưu tiên Colab<small>Tắt thì mọi ảnh chạy trên máy này.</small></div><button class="switch" role="switch" aria-checked="false"></button></div>
+    <div class="field">
+      <span class="l">Bậc độ gợi cảm · thang 1–72</span>
+      <div class="tierlist" id="tierlist"></div>
+    </div>
+    <div class="row"><button class="btn quiet"><svg class="i"><use href="#i-reuse" /></svg>Về mặc định app</button><button class="btn primary" onclick="settings.close()">Lưu cài đặt</button></div>
+  </div>
+</dialog>
+
+<script>
+  // ---------- data (fake metadata over real local files) ----------
+  const COMFY = 'http://127.0.0.1:8188'
+  const file = (n) => `xianxia_app_${String(n).padStart(5, '0')}_.png`
+  const Q = new URLSearchParams(location.search)
+  const src = (n, full) => (Q.has('ph') ? 'data:,' : `${COMFY}/view?filename=${file(n)}&type=output${full ? '' : '&preview=webp;82'}`)
+  const CHARS = [
+    { name: 'Lam Nguyệt', n: 131, outfits: 3 },
+    { name: 'Bạch Tuyết Y', n: 118, outfits: 1 },
+    { name: 'Tử Yên', n: 97, outfits: 4 },
+    { name: 'Hàn Sương', n: 76, outfits: 0 },
+  ]
+  const OUTFITS = ['Lam y lụa mỏng', 'Bạch y tiên tử', 'Lụa đỏ kim tuyến', 'Tống bối tử thanh nhã', 'Nữ hiệp võ phục', 'Đạo bào thanh tu', 'Yếm lụa áo choàng', 'Hoàng hậu cung trang']
+  const KINDS = [
+    ['all', 'Tất cả'], ['fav', 'Yêu thích'], ['scene', 'Phối cảnh'], ['random', 'Ngẫu nhiên'], ['character', 'Nhân vật'],
+    ['wardrobe', 'Tủ đồ'], ['upscale', 'Phóng to'], ['vary', 'Biến thể'], ['edit', 'Đã sửa'],
+  ]
+  const TIERS = [
+    ['Kín đáo', 12], ['Chuẩn · hở vai', 24], ['Xẻ sâu · xẻ tà', 36], ['Xuyên thấu · hở eo', 48], ['Tuột áo · hở lưng', 60], ['Bậc cuối', 72],
+  ]
+  const tierOf = (lv) => TIERS.findIndex(([, to]) => lv <= to)
+  const KIND_CYCLE = ['scene', 'scene', 'random', 'scene', 'vary', 'random', 'wardrobe', 'scene', 'upscale', 'character', 'scene', 'edit']
+  let items = Array.from({ length: 93 }, (_, i) => {
+    const n = 132 - i
+    return {
+      n,
+      kind: KIND_CYCLE[n % KIND_CYCLE.length],
+      fav: n % 5 === 0,
+      draft: n % 3 === 0,
+      who: CHARS[n % CHARS.length].name,
+      outfit: OUTFITS[n % OUTFITS.length],
+      seed: 104729 * n % 999983,
+      level: 10 + (n * 7) % 60,
+    }
+  })
+
+  // ---------- state ----------
+  const S = {
+    view: 'studio',
+    filter: 'all',
+    sel: new Set(),
+    char: CHARS[0],
+    outfit: 'Lam y lụa mỏng',
+    randomOutfit: false,
+    level: 22,
+    frame: 'Dọc',
+    girls: '1 cô',
+    mode: 'Nháp',
+    count: 4,
+    jobs: [],
+    charTab: 'face',
+    picked: null,
+    viewer: null,
+  }
+  const $ = (s, el = document) => el.querySelector(s)
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)]
+  const ic = (id) => `<svg class="i"><use href="#i-${id}"/></svg>`
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+
+  // images that fail to load (no local ComfyUI, deleted file) become placeholders
+  const img = (n, full, cls = '') => `<img class="${cls}" src="${src(n, full)}" alt="" loading="lazy" decoding="async" onload="fit(this)" onerror="ph(this)">`
+  window.fit = (el) => el.closest('.tile')?.style.setProperty('--r', (el.naturalWidth / el.naturalHeight).toFixed(3))
+  window.ph = (el) => {
+    const d = document.createElement('div')
+    d.className = 'ph ' + el.className
+    d.textContent = '仙'
+    el.replaceWith(d)
+  }
+
+  // ---------- theme ----------
+  const setTheme = (t) => {
+    document.documentElement.dataset.theme = t
+    localStorage.setItem('mockup-theme', t)
+    $$('[data-theme-pick]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.themePick === t))
+  }
+  $$('[data-theme-pick]').forEach((b) => (b.onclick = () => setTheme(b.dataset.themePick)))
+  setTheme(Q.get('theme') || localStorage.getItem('mockup-theme') || 'tuvan')
+
+  // ---------- topbar ----------
+  function renderTopbar() {
+    const tb = $('#topbar')
+    if (S.sel.size) {
+      tb.dataset.mode = 'sel'
+      tb.innerHTML = `<div class="selbar"><strong>${S.sel.size} ảnh đã chọn</strong>
+        <button class="btn">${ic('star')}Yêu thích</button><button class="btn">${ic('wand')}Hoàn thiện</button>
+        <button class="btn">${ic('down')}Tải về</button><button class="btn">${ic('trash')}Xoá</button>
+        <button class="iconbtn" style="margin-left:auto" id="clearSel" aria-label="Bỏ chọn (Esc)">${ic('x')}</button></div>`
+      $('#clearSel').onclick = () => (S.sel.clear(), renderTopbar(), renderStream())
+      return
+    }
+    if (tb.dataset.mode === 'sel') location.reload() // mockup shortcut: rebuild the plain topbar
+  }
+  function renderFilters() {
+    const counts = Object.fromEntries(KINDS.map(([k]) => [k, items.filter((it) => k === 'all' || (k === 'fav' ? it.fav : it.kind === k)).length]))
+    $('#filters').innerHTML = KINDS.map(([k, l]) => `<button class="filter" data-f="${k}" aria-pressed="${S.filter === k}">${l}${k === 'all' ? ` · ${counts.all}` : ''}</button>`).join('')
+    $$('.filter').forEach((b) => (b.onclick = () => ((S.filter = b.dataset.f), renderFilters(), renderStream())))
+  }
+  $$('#sizes button').forEach((b) => (b.onclick = () => {
+    document.body.dataset.size = b.dataset.size
+    $$('#sizes button').forEach((x) => x.setAttribute('aria-pressed', x === b))
+  }))
+
+  // ---------- stream ----------
+  const shown = () => items.filter((it) => S.filter === 'all' || (S.filter === 'fav' ? it.fav : it.kind === S.filter))
+  const caption = (it) => (it.kind === 'random' ? 'Ngẫu nhiên · ' + it.outfit : `${it.who} · ${it.outfit}`)
+  function tile(it, i) {
+    return `<figure class="tile ${S.sel.has(it.n) ? 'sel' : ''} ${it.fresh ? 'fresh' : ''}" data-i="${i}" tabindex="0" style="margin:0">
+      ${img(it.n)}
+      <button class="check" data-act="sel" aria-label="Chọn ảnh">${ic('check')}</button>
+      ${it.draft ? '<span class="tag">Nháp</span>' : ''}${it.fav ? `<span class="fav">${ic('star')}</span>` : ''}
+      <div class="acts">
+        ${it.draft ? `<button data-act="finish" title="Hoàn thiện: hires + sửa mặt">${ic('wand')}</button>` : ''}
+        <button data-act="reuse" title="Dùng lại thiết lập">${ic('reuse')}</button>
+        <button data-act="fav" title="Yêu thích (f)">${ic('star')}</button>
+        <button data-act="del" title="Xoá ảnh">${ic('trash')}</button>
+      </div>
+      <figcaption class="cap">${esc(caption(it))}</figcaption>
+    </figure>`
+  }
+  function jobTile(j, idx) {
+    if (j.state === 'wait') return `<figure class="tile wait" style="margin:0"><div class="veil">Đang chờ<span>#${idx + 1}</span></div></figure>`
+    return `<figure class="tile run" style="margin:0;--p:${j.p.toFixed(3)}" data-job="${j.id}">
+      ${img(j.n)}<div class="veil"><b>${stage(j.p)}</b><span>${Math.round(j.p * 100)}%</span></div><div class="bar"></div></figure>`
+  }
+  const stage = (p) => (p < 0.6 ? 'Lượt chính' : p < 0.85 ? 'Hires fix' : 'Sửa mặt')
+  function renderStream() {
+    const list = shown()
+    const groups = [['Hôm nay', list.slice(0, 14)], ['Hôm qua', list.slice(14, 32)], ['Thứ Bảy, 19 tháng 12', list.slice(32)]].filter(([, g]) => g.length || 0)
+    let at = 0
+    $('#stream').innerHTML =
+      (S.jobs.length && S.view !== 'chars'
+        ? `<div class="group"><div class="group-h"><h2 class="display">Đang vẽ</h2><span>${S.jobs.length} ảnh</span></div><div class="grid">${S.jobs.map(jobTile).join('')}</div></div>`
+        : '') +
+      groups
+        .map(([h, g]) => {
+          const html = `<div class="group"><div class="group-h"><h2 class="display">${h}</h2><span>${g.length} ảnh</span></div><div class="grid">${g.map((it, k) => tile(it, at + k)).join('')}</div></div>`
+          at += g.length
+          return html
+        })
+        .join('') +
+      (list.length ? '' : `<p class="muted" style="margin-top:40px">Chưa có ảnh ở mục này. Gõ mô tả ở khung dưới rồi bấm Tạo.</p>`)
+  }
+  $('#stream').addEventListener('click', (e) => {
+    const t = e.target.closest('.tile[data-i]')
+    if (!t) return
+    const it = shown()[+t.dataset.i]
+    const act = e.target.closest('[data-act]')?.dataset.act
+    if (act === 'sel' || e.shiftKey || e.metaKey) {
+      S.sel.has(it.n) ? S.sel.delete(it.n) : S.sel.add(it.n)
+      t.classList.toggle('sel')
+      renderTopbar()
+    } else if (act === 'fav') {
+      it.fav = !it.fav
+      renderStream()
+    } else if (act === 'del') {
+      items = items.filter((x) => x !== it)
+      renderFilters(), renderStream()
+    } else if (act === 'reuse') {
+      $('#prompt').value = 'sitting on a rock by a waterfall, looking back over shoulder, moonlight'
+      S.outfit = it.outfit
+      renderChips()
+    } else if (!act) openViewer(+t.dataset.i)
+  })
+
+  // ---------- dock ----------
+  const PLACEHOLDER = {
+    studio: 'Mô tả cảnh, tư thế, ánh sáng (tiếng Anh). Vd: sitting on a rock by a waterfall, looking back over shoulder, moonlight',
+    random: 'Prompt bổ sung, tuỳ chọn: thêm vào mọi ảnh. Vd: rain, red umbrella, holding a sword',
+    chars: 'Mô tả gương mặt, tóc, phụ kiện (tiếng Anh). Vd: gentle smile, long silver hair, jade hairpin',
+    wardrobe: 'Mô tả bộ đồ (tiếng Anh). Vd: light blue silk hanfu, wide sleeves, silver embroidery',
+  }
+  const levelChip = () => `<button class="chip" data-pop="level">${ic('flame')}${S.level} · ${TIERS[tierOf(S.level)][0]}</button>`
+  const ratioIcon = (f) => ({ Dọc: [9, 13], Vuông: [12, 12], Ngang: [13, 9], Rộng: [15, 8] })[f]
+  const frameChip = () => {
+    const [w, h] = ratioIcon(S.frame)
+    return `<button class="chip" data-pop="frame"><span class="ratio" style="width:${w}px;height:${h}px"></span>${S.frame}</button>`
+  }
+  const tuneChip = () => `<button class="chip ghost" id="tune" title="Tinh chỉnh: bộ đồ, cảnh, hậu kỳ, model…" aria-label="Tinh chỉnh" aria-pressed="${$('#inspector').classList.contains('open')}">${ic('sliders')}<span class="n">3</span></button>`
+  function renderChips() {
+    const mode = S.view === 'chars' ? (S.charTab === 'face' ? 'chars' : 'wardrobe') : S.view
+    $('#prompt').placeholder = PLACEHOLDER[mode]
+    let c = ''
+    if (mode === 'studio') {
+      c = `<button class="chip" data-pop="char"><img src="${src(S.char.n)}" alt="" onerror="this.remove()">${S.char.name}</button>
+        <button class="chip" data-pop="outfit">${ic('shirt')}${S.randomOutfit ? 'Bộ đồ ngẫu nhiên' : S.outfit}</button>
+        ${levelChip()}${frameChip()}
+        <button class="chip" data-pop="girls">${ic('users')}${S.girls}</button>
+        <button class="chip" data-pop="mode">${ic('gauge')}${S.mode}</button>
+        <button class="chip" data-pop="count">${ic('images')}${S.count} ảnh</button>${tuneChip()}`
+    } else if (mode === 'random') {
+      c = `<button class="chip" data-pop="char">${ic('user')}Nhân vật: ngẫu nhiên</button>
+        <button class="chip" data-pop="girls">${ic('users')}Số người: ngẫu nhiên</button>
+        ${levelChip()}
+        <button class="chip" data-pop="mode">${ic('gauge')}${S.mode}</button>
+        <button class="chip" data-pop="count">${ic('images')}${S.count} ảnh</button>
+        <span class="muted" style="font-size:12px">≈ ${Math.max(1, Math.round(S.count * 0.4))} phút</span>
+        <button class="chip ghost">${ic('wand')}Hoàn thiện 3 ảnh yêu thích</button>`
+    } else if (mode === 'chars') {
+      c = `${S.picked ? `<button class="chip">${ic('redo')}Vẽ lại mặt đã chọn</button>` : ''}
+        <button class="chip" data-pop="count">${ic('images')}${S.count} gương mặt</button>${tuneChip()}`
+    } else {
+      c = `<button class="chip" data-pop="outfit">${ic('shirt')}Mẫu: ${S.outfit}</button>${levelChip()}
+        <button class="chip ghost">${ic('grid')}Thử cả 12 mẫu</button><button class="chip ghost">${ic('shuffle')}Dáng khác</button>${tuneChip()}`
+    }
+    const tune = c.includes('id="tune"')
+    $('#chips').innerHTML = c.replace(/<button class="chip ghost" id="tune"[\s\S]*?<\/button>/, '')
+    $('#tuneSlot').innerHTML = tune ? tuneChip() : ''
+    $('#sealVerb').textContent = mode === 'wardrobe' ? 'Thử' : 'Tạo'
+    $('#sealCount').textContent = mode === 'wardrobe' ? 'bộ đồ' : mode === 'chars' ? `${S.count} mặt` : `${S.count} ảnh`
+    $('#tune') && ($('#tune').onclick = toggleInspector)
+  }
+
+  // ---------- popovers ----------
+  let pop = null
+  const closePop = () => {
+    pop?.el.remove()
+    pop?.chip.setAttribute('aria-expanded', 'false')
+    pop = null
+  }
+  const opt = (label, on, hint = '', pre = '') => `<button class="opt" role="menuitemradio" aria-checked="${on}" data-v="${esc(label)}">${pre}<span>${label}</span>${hint ? `<span class="hint">${hint}</span>` : ''}</button>`
+  const POPS = {
+    char: () =>
+      CHARS.map((c) => opt(c.name, S.char === c, `${c.outfits} bộ`, `<img src="${src(c.n)}" alt="" onerror="this.remove()">`)).join('') +
+      `<hr>${opt('Không dùng nhân vật đã lưu', false)}<button class="opt" data-go="chars">Tạo / quản lý nhân vật…</button>`,
+    outfit: () =>
+      `<div style="padding:6px 6px 2px"><label class="row" style="font-size:13px;justify-content:flex-start;gap:8px"><input type="checkbox" id="rndOutfit" ${S.randomOutfit ? 'checked' : ''}> Mỗi ảnh một bộ ngẫu nhiên</label></div>
+       <div class="lbl">Nhập tự do</div><div style="padding:0 6px"><textarea placeholder="Tiếng Anh, vd: white hanfu, gold embroidery, red sash"></textarea></div>
+       <div class="lbl">Tủ đồ của ${S.char.name}</div>${OUTFITS.slice(0, 3).map((o, k) => opt(o, S.outfit === o, '', `<img src="${src(120 - k * 7)}" alt="" onerror="this.remove()">`)).join('')}
+       <div class="lbl">Mẫu có sẵn</div>${OUTFITS.slice(3).map((o) => opt(o, S.outfit === o)).join('')}`,
+    level: () => {
+      const t = tierOf(S.level)
+      return `<div class="ladder"><div class="val"><b>${S.level}</b><span class="muted">${TIERS[t][0]}</span></div>
+        <input type="range" min="1" max="72" value="${S.level}" id="lvl" aria-label="Độ hở">
+        <div class="tiers">${TIERS.map((_, k) => `<span class="${k <= t ? 'on' : ''}" style="background-position:${k * 20}% 0"></span>`).join('')}</div>
+        <div class="names"><span>Kín đáo</span><span>Bậc cuối</span></div>
+        <p class="hint" style="margin:10px 0 0">Tag của bậc được thêm vào prompt. Sửa tag từng bậc ở Cài đặt.</p></div>`
+    },
+    frame: () => ['Dọc', 'Vuông', 'Ngang', 'Rộng'].map((f) => {
+      const [w, h] = ratioIcon(f)
+      return opt(f, S.frame === f, { Dọc: '832×1216', Vuông: '1024×1024', Ngang: '1216×832', Rộng: '1344×768' }[f], `<span class="ratio" style="width:${w}px;height:${h}px;margin:0 6px"></span>`)
+    }).join(''),
+    girls: () => ['1 cô', '2 cô', '3 cô'].map((g) => opt(g, S.girls === g)).join('') + `<p class="hint" style="padding:4px 10px;margin:0;max-width:230px">2–3 cô hợp nhất với khung Ngang hoặc Rộng.</p>`,
+    mode: () => [['Nháp', '~20 giây'], ['Hoàn thiện', 'hires + sửa mặt'], ['Tối đa', 'chậm nhất']].map(([m, h]) => opt(m, S.mode === m, h)).join(''),
+    count: () => [1, 2, 4, 8].map((n) => opt(n + ' ảnh', S.count === n)).join('') + `<p class="hint" style="padding:4px 10px;margin:0">Mỗi ảnh một bố cục mới, cùng gương mặt.</p>`,
+  }
+  $('#dock').addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-pop]')
+    if (!chip) return
+    e.stopPropagation()
+    const kind = chip.dataset.pop
+    if (pop?.chip === chip) return closePop()
+    closePop()
+    const el = document.createElement('div')
+    el.className = 'pop'
+    el.setAttribute('role', 'menu')
+    el.innerHTML = POPS[kind]()
+    document.body.append(el)
+    const r = chip.getBoundingClientRect()
+    el.style.left = Math.min(r.left, innerWidth - el.offsetWidth - 12) + 'px'
+    el.style.bottom = innerHeight - r.top + 8 + 'px'
+    chip.setAttribute('aria-expanded', 'true')
+    pop = { el, chip }
+    el.addEventListener('click', (ev) => {
+      ev.stopPropagation()
+      const o = ev.target.closest('.opt')
+      if (ev.target.id === 'rndOutfit') return (S.randomOutfit = ev.target.checked), renderChips()
+      if (!o) return
+      if (o.dataset.go) return closePop(), go(o.dataset.go)
+      const v = o.dataset.v
+      if (kind === 'char') S.char = CHARS.find((c) => c.name === v) ?? S.char
+      if (kind === 'outfit') (S.outfit = v), (S.randomOutfit = false)
+      if (kind === 'frame') S.frame = v
+      if (kind === 'girls') S.girls = v
+      if (kind === 'mode') S.mode = v
+      if (kind === 'count') S.count = parseInt(v)
+      closePop(), renderChips()
+    })
+    $('#lvl', el)?.addEventListener('input', (ev) => {
+      S.level = +ev.target.value
+      const t = tierOf(S.level)
+      $('.val b', el).textContent = S.level
+      $('.val span', el).textContent = TIERS[t][0]
+      $$('.tiers span', el).forEach((s, k) => s.classList.toggle('on', k <= t))
+      chip.innerHTML = `${ic('flame')}${S.level} · ${TIERS[t][0]}`
+    })
+  })
+  document.addEventListener('click', closePop)
+
+  // ---------- generate: the seal ----------
+  const seal = $('#seal')
+  function generate() {
+    seal.classList.remove('pressed')
+    void seal.offsetWidth
+    seal.classList.add('pressed')
+    const pool = items.map((it) => it.n)
+    for (let k = 0; k < S.count; k++) S.jobs.push({ id: Math.random().toString(36).slice(2), n: pool[(Math.random() * pool.length) | 0], p: 0, state: 'wait', started: 0 })
+    if (S.view === 'chars') go('studio')
+    $('#scroll').scrollTo({ top: 0, behavior: 'smooth' })
+    renderStream()
+  }
+  seal.onclick = generate
+  $('#prompt').addEventListener('keydown', (e) => (e.metaKey || e.ctrlKey) && e.key === 'Enter' && (e.preventDefault(), generate()))
+
+  const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+  const PER = 7 // seconds per image in this demo
+  setInterval(() => {
+    const st = $('#status')
+    if (!S.jobs.length) {
+      st.hidden = true
+      $('#dockProgress').style.setProperty('--p', 0)
+      $('#qbadge').textContent = ''
+      return
+    }
+    const run = S.jobs[0]
+    if (run.state === 'wait') (run.state = 'run'), (run.started = Date.now()), renderStream()
+    run.p = Math.min(1, (Date.now() - run.started) / 1000 / PER)
+    const el = $(`[data-job="${run.id}"]`)
+    if (el) {
+      el.style.setProperty('--p', run.p.toFixed(3))
+      $('.veil b', el).textContent = stage(run.p)
+      $('.veil span', el).textContent = Math.round(run.p * 100) + '%'
+    }
+    const left = (1 - run.p) * PER + (S.jobs.length - 1) * PER
+    const done = new Date(Date.now() + left * 1000).toLocaleTimeString('vi', { hour: '2-digit', minute: '2-digit' })
+    st.hidden = false
+    st.innerHTML = `<span class="dot"></span><b>${stage(run.p)}</b> · ${fmt((Date.now() - run.started) / 1000)} · còn ${fmt(left)}
+      ${S.jobs.length > 1 ? ` · ${S.jobs.length - 1} ảnh chờ` : ''} · xong lúc ${done}<button class="cancel" id="cancel">Huỷ ảnh này</button>`
+    $('#cancel').onclick = () => (S.jobs.shift(), renderStream())
+    $('#dockProgress').style.setProperty('--p', run.p)
+    $('#qbadge').textContent = S.jobs.length + ' chờ'
+    if (run.p >= 1) {
+      S.jobs.shift()
+      const src0 = items.find((it) => it.n === run.n) ?? items[0]
+      items.forEach((it) => delete it.fresh)
+      items.unshift({ ...src0, fresh: true, fav: false, draft: S.mode === 'Nháp', kind: S.view === 'random' ? 'random' : 'scene', who: S.char.name, outfit: S.outfit })
+      renderFilters(), renderStream()
+    }
+  }, 120)
+
+  // ---------- inspector ----------
+  const pills = (opts, on) => `<div class="pills">${opts.map((o) => `<button class="pill" aria-pressed="${on.includes(o)}">${o}</button>`).join('')}</div>`
+  const sec = (icon, t, s, body, { open = false, on = false, modes = 'studio random' } = {}) =>
+    `<details ${open ? 'open' : ''} data-modes="${modes}"><summary>${ic(icon)}<span class="t">${t}</span><span class="s ${on ? 'on' : ''}">${s}</span></summary><div>${body}</div></details>`
+  function renderInspector() {
+    $('#inspInner').innerHTML = `
+      <div class="insp-h"><h2 class="display">Tinh chỉnh</h2><button class="iconbtn" id="closeInsp" aria-label="Đóng">${ic('x')}</button></div>
+      ${sec('shirt', 'Thiết kế bộ đồ', 'Lam y · lụa · xanh lam', `
+        <div class="field"><span class="l">Kiểu trang phục</span>${pills(['Hán phục', 'Đường trang', 'Tống bối tử', 'Minh phục', 'Võ phục', 'Đạo bào'], ['Hán phục'])}</div>
+        <div class="field"><span class="l">Màu chính</span>${pills(['Trắng', 'Xanh lam', 'Hồng phấn', 'Đỏ son', 'Tím', 'Đen'], ['Xanh lam'])}</div>
+        <div class="field"><span class="l">Chất liệu</span>${pills(['Lụa', 'Voan', 'Gấm', 'Sa mỏng'], ['Lụa'])}</div>
+        <div class="field"><span class="l">Phụ kiện</span>${pills(['Trâm ngọc', 'Khăn choàng', 'Đai lưng', 'Quạt'], ['Trâm ngọc'])}</div>
+        <input class="input" placeholder="Thêm tự do, vd: butterfly hairpin, gradient skirt">`, { open: true, on: true, modes: 'studio' })}
+      ${sec('scene', 'Gợi ý cảnh', 'Thác nước · trăng', `
+        <div class="field"><span class="l">Địa điểm</span>${pills(['Thác nước', 'Lầu các', 'Rừng trúc', 'Hồ sen', 'Vách núi'], ['Thác nước'])}</div>
+        <div class="field"><span class="l">Ánh sáng</span>${pills(['Ánh trăng', 'Hoàng hôn', 'Đèn lồng', 'Sương sớm'], ['Ánh trăng'])}</div>
+        <div class="field"><span class="l">Góc máy</span>${pills(['Cận mặt', 'Nửa người', 'Toàn thân', 'Từ dưới lên'], [])}</div>`, { on: true, modes: 'studio' })}
+      ${sec('user', 'Chi tiết gương mặt', 'Tóc bạc · trâm ngọc', `
+        <div class="field"><span class="l">Tóc</span>${pills(['Đen dài', 'Bạc', 'Búi cao', 'Mái thưa'], ['Bạc'])}</div>
+        <div class="field"><span class="l">Ánh mắt</span>${pills(['Dịu dàng', 'Lạnh lùng', 'Tinh nghịch'], ['Dịu dàng'])}</div>
+        <p class="hint" style="margin:0">Ảnh thử là chân dung nửa người, nền trơn, áo trắng.</p>`, { open: true, on: true, modes: 'chars' })}
+      ${sec('sliders', 'Hậu kỳ & thông số', 'Sửa mặt · Tăng tốc', `
+        <div class="field"><span class="l">Biến thể bố cục</span><div class="row"><input type="range" value="42" aria-label="Biến thể"><button class="iconbtn" title="Khoá bố cục">${ic('lock')}</button></div></div>
+        <div class="row"><div>Hires fix ×1.5<small>Nét hơn, chậm gấp đôi</small></div><button class="switch" role="switch" aria-checked="false"></button></div>
+        <div class="row"><div>Sửa mặt<small>FaceDetailer sau lượt chính</small></div><button class="switch" role="switch" aria-checked="true"></button></div>
+        <div class="row"><div>Tăng tốc (LoRA)<small>Hyper-SDXL, ít bước hơn</small></div><button class="switch" role="switch" aria-checked="true"></button></div>
+        <button class="btn quiet" style="justify-self:start">${ic('reuse')}Khôi phục mặc định</button>`, { on: true, modes: 'studio random chars' })}
+      ${sec('cpu', 'Model & LoRA', 'SemiRealMM v5', `
+        <select class="select" style="width:100%"><option>SemiRealMM v5</option></select>
+        <div class="row"><span>xianxia_style</span><input type="range" value="70" style="width:140px" aria-label="Trọng số LoRA"></div>
+        <button class="btn quiet" style="justify-self:start">${ic('plus')}Thêm LoRA</button>`, { modes: 'studio random chars' })}
+      ${sec('scroll', 'Prompt tổng', 'Tự ghép từ form', `
+        <div class="prompt-box mono"><em>sitting on a rock by a waterfall, moonlight</em>, (1girl, solo:1.2), Lam Nguyệt, long silver hair, jade hairpin, light blue silk hanfu, bare shoulders, collarbone, cinematic 2.5D CG, xianxia</div>
+        <label class="row hint" style="justify-content:flex-start;gap:8px"><input type="checkbox"> Luôn xem prompt trước khi tạo</label>`, { modes: 'studio' })}
+      ${sec('bookmark', 'Cảnh đã lưu', '3 cảnh', `
+        <div class="saved">${['Lầu trăng tím', 'Thác bạc', 'Rừng trúc mưa'].map((s, k) => `<button><img src="${src(110 - k * 9)}" alt="" onerror="this.remove()">${s}</button>`).join('')}</div>
+        <div class="row"><input class="input" placeholder="Tên cảnh, vd: Lầu trăng tím"><button class="btn">Lưu cảnh</button></div>`, { modes: 'studio' })}
+      ${sec('layers', 'Quét độ hở', 'Một ảnh mỗi mức', `
+        <div class="row"><input class="input" value="10, 24, 36, 48"><button class="btn">Tạo 4 ảnh</button></div>`, { modes: 'studio' })}
+      ${sec('grid', 'Preset', '2 preset', `
+        <div class="pills"><button class="pill">Trăng tím nháp</button><button class="pill">Chân dung tối đa</button></div>
+        <div class="row"><input class="input" placeholder="Tên preset"><button class="btn">Lưu preset</button></div>
+        <div class="row" style="justify-content:flex-start"><button class="btn quiet">${ic('down')}Xuất</button><button class="btn quiet">Nhập</button></div>`, { modes: 'studio' })}
+    `
+    $('#closeInsp').onclick = toggleInspector
+    $$('.switch, .pill', $('#inspInner')).forEach((b) => (b.onclick = () => b.setAttribute(b.classList.contains('switch') ? 'aria-checked' : 'aria-pressed', b.getAttribute(b.classList.contains('switch') ? 'aria-checked' : 'aria-pressed') !== 'true')))
+    filterInspector()
+  }
+  const filterInspector = () => $$('#inspInner details').forEach((d) => (d.hidden = !d.dataset.modes.split(' ').includes(S.view)))
+  function toggleInspector() {
+    $('#inspector').classList.toggle('open')
+    renderChips()
+  }
+
+  // ---------- characters workspace ----------
+  function renderChars() {
+    const c = S.char
+    $('#chars').innerHTML = `
+      <div class="group-h" style="margin-top:6px"><h2 class="display">Dàn nhân vật</h2><span>${CHARS.length} nhân vật đã chốt</span></div>
+      <div class="cast">
+        <button class="card new"><div class="pt">${ic('plus')}</div><span class="nm">Nhân vật mới</span><span class="ct">Tạo gương mặt</span></button>
+        ${CHARS.map((x, k) => `<button class="card" data-c="${k}" aria-pressed="${x === c}"><div class="pt">${img(x.n)}</div><span class="nm">${x.name}</span><span class="ct">${x.outfits} bộ đồ</span></button>`).join('')}
+      </div>
+      <div class="ws-bar">
+        <div class="seg" role="tablist"><button data-tab="face" aria-pressed="${S.charTab === 'face'}">Gương mặt</button><button data-tab="wardrobe" aria-pressed="${S.charTab === 'wardrobe'}">Tủ đồ · ${c.outfits}</button></div>
+        <span style="flex:1"></span><button class="btn quiet">${ic('pencil')}Đổi tên</button><button class="btn quiet">${ic('trash')}Xoá</button>
+      </div>
+      ${S.charTab === 'face'
+        ? `${S.picked
+            ? `<div class="commit">${img(S.picked)}<input class="input" value="${c.name}" aria-label="Tên nhân vật"><button class="btn primary">${ic('check')}Chốt nhân vật</button><span class="hint">Trùng tên: cập nhật gương mặt, giữ tủ đồ.</span></div>`
+            : `<p class="hint">Tạo vài gương mặt ở khung dưới, bấm chọn một cái ưng ý rồi đặt tên và chốt.</p>`}
+           <div class="group-h"><h2 class="display">Ứng viên</h2><span>bấm để chọn</span></div>
+           <div class="grid">${[129, 126, 123, 119, 116, 113, 107, 104].map((n) => `<figure class="tile ${S.picked === n ? 'sel' : ''}" data-pick="${n}" style="margin:0">${img(n)}<figcaption class="cap">seed ${104729 * n % 999983}</figcaption></figure>`).join('')}</div>`
+        : `<div class="wardrobe">${OUTFITS.slice(0, Math.max(c.outfits, 3)).map((o, k) => `<button aria-pressed="${S.outfit === o}" data-o="${o}">${img(121 - k * 5)}<span>${o}</span></button>`).join('')}</div>
+           <div class="row" style="justify-content:flex-start;margin-bottom:18px"><input class="input" style="width:240px" placeholder="Tên bộ, vd: Lam y lụa mỏng"><button class="btn">Lưu vào tủ đồ</button><span class="hint">Lưu thiết kế đang mô tả, kèm ảnh thử mới nhất.</span></div>
+           <div class="group-h"><h2 class="display">Ảnh thử</h2><span>toàn thân, nền trơn, gương mặt của ${c.name}</span></div>
+           <div class="grid">${[125, 122, 115, 111, 106].map((n) => `<figure class="tile" style="margin:0">${img(n)}</figure>`).join('')}</div>`}`
+    $$('#chars .card[data-c]').forEach((b) => (b.onclick = () => ((S.char = CHARS[+b.dataset.c]), (S.picked = null), renderChars())))
+    $$('#chars [data-tab]').forEach((b) => (b.onclick = () => ((S.charTab = b.dataset.tab), renderChars(), renderChips())))
+    $$('#chars [data-pick]').forEach((t) => (t.onclick = () => ((S.picked = +t.dataset.pick), renderChars(), renderChips())))
+    $$('#chars [data-o]').forEach((b) => (b.onclick = () => ((S.outfit = b.dataset.o), renderChars())))
+  }
+
+  // ---------- views ----------
+  function go(view) {
+    S.view = view
+    document.body.dataset.view = view
+    $$('.nav[data-view]').forEach((b) => (b.getAttribute('data-view') === view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')))
+    $('#chars').hidden = view !== 'chars'
+    $('#stream').hidden = view === 'chars'
+    $('#topbar').hidden = view === 'chars'
+    S.filter = view === 'random' ? 'random' : 'all'
+    if (view === 'chars') renderChars()
+    renderFilters(), renderStream(), renderChips(), filterInspector()
+  }
+  $$('.nav[data-view]').forEach((b) => (b.onclick = () => go(b.dataset.view)))
+
+  // ---------- viewer: inspect, edit, upscale, vary on the same picture ----------
+  function openViewer(i, tab = 'info') {
+    S.viewer = { i, tab }
+    const list = shown()
+    const it = list[i]
+    const v = $('#viewer')
+    const lv = TIERS[tierOf(it.level)][0]
+    const bodies = {
+      info: `<h3 class="display">${esc(caption(it))}</h3>
+        <dl class="meta">
+          <dt>Loại</dt><dd>${KINDS.find(([k]) => k === it.kind)[1]}${it.draft ? ' · nháp' : ''}</dd>
+          <dt>Độ gợi cảm</dt><dd>${it.level} · ${lv}</dd>
+          <dt>Model</dt><dd>SemiRealMM v5</dd>
+          <dt>LoRA</dt><dd>xianxia_style 0.7 · Hyper-SDXL</dd>
+          <dt>Seed</dt><dd class="mono">${it.seed}</dd>
+          <dt>Khổ ảnh</dt><dd id="vdim">…</dd>
+          <dt>Xử lý</dt><dd>Sửa mặt${it.draft ? '' : ' · Hires ×1.5'}</dd>
+        </dl>
+        <div class="field"><span class="l">Prompt</span><div class="prompt-box mono">sitting on a rock by a waterfall, looking back over shoulder, moonlight, (1girl, solo:1.2), ${esc(it.who)}, ${esc(it.outfit)}, cinematic 2.5D CG</div></div>
+        <button class="btn quiet" style="justify-self:start">${ic('copy')}Sao chép thông số</button>`,
+      edit: `<p class="hint" style="margin:0">Tô lên ảnh vùng cần đổi. Ctrl + lăn chuột để zoom.</p>
+        <div class="field"><label for="ed">Vùng tô sẽ thành gì?</label><textarea id="ed" class="input" style="height:84px;padding:8px 10px;resize:vertical" placeholder="Tiếng Anh, vd: red hairpin, golden earrings. Để trống = vẽ lại cho đẹp hơn (tay, mặt lỗi…)"></textarea></div>
+        <div class="field"><span class="l">Mức thay đổi · 0,55</span><input type="range" value="55" aria-label="Mức thay đổi"><p class="hint" style="margin:4px 0 0">Thấp: giữ hình khối, chỉ chỉnh chi tiết. Từ 0,85: vẽ mới hẳn vùng tô.</p></div>
+        <button class="btn primary">${ic('wand')}Sửa vùng tô</button>`,
+      upscale: `<div class="field"><span class="l">Phóng</span><div class="seg">${['×1.5', '×2', '×3', '×4'].map((x) => `<button aria-pressed="${x === '×2'}">${x}</button>`).join('')}</div><p class="hint" style="margin:6px 0 0">Kết quả: <span id="vup">…</span></p></div>
+        <div class="field"><span class="l">Thêm chi tiết</span><div class="seg">${['Tắt', 'Nhẹ', 'Vừa', 'Mạnh'].map((x) => `<button aria-pressed="${x === 'Vừa'}">${x}</button>`).join('')}</div><p class="hint" style="margin:6px 0 0">Vừa: tóc, vải, trang sức rõ hơn. Nên dùng.</p></div>
+        <div class="row"><div>Vẽ lại gương mặt<small>Cho sắc ở kích thước mới</small></div><button class="switch" role="switch" aria-checked="true"></button></div>
+        <button class="btn primary">${ic('max')}Phóng to</button>`,
+      vary: `<div class="field"><span class="l">Mức khác ảnh gốc · 0,45</span><input type="range" value="45" aria-label="Mức khác ảnh gốc"><p class="hint" style="margin:4px 0 0">0,3–0,5: giữ bố cục, đổi chi tiết, nét mặt, nếp vải. Từ 0,7: chỉ giữ màu và bố cục chung.</p></div>
+        <div class="field"><label for="vp">Prompt</label><textarea id="vp" class="input" style="height:70px;padding:8px 10px;resize:vertical">${esc(it.who)}, ${esc(it.outfit)}, moonlight</textarea></div>
+        <div class="field"><span class="l">Chất lượng</span><div class="seg">${['Nháp', 'Hoàn thiện', 'Tối đa'].map((x) => `<button aria-pressed="${x === 'Nháp'}">${x}</button>`).join('')}</div></div>
+        <div class="field"><span class="l">Số ảnh</span><div class="seg">${[1, 2, 4, 8].map((x) => `<button aria-pressed="${x === 4}">${x}</button>`).join('')}</div></div>
+        <button class="btn primary">${ic('shuffle')}Tạo 4 biến thể</button>`,
+    }
+    v.innerHTML = `
+      <div class="v-stage">
+        <div class="v-top"><span>${i + 1} / ${list.length}</span><span>· ${file(it.n)}</span><button class="iconbtn" data-v="close" aria-label="Đóng (Esc)">${ic('x')}</button></div>
+        <button class="v-nav prev" data-v="prev" aria-label="Ảnh trước">${ic('left')}</button>
+        <div class="v-frame">${img(it.n, true)}${tab === 'edit' ? '<canvas id="mask"></canvas>' : ''}</div>
+        <button class="v-nav next" data-v="next" aria-label="Ảnh sau">${ic('right')}</button>
+        ${tab === 'edit' ? `<div class="brushbar"><button class="iconbtn" aria-pressed="true" title="Cọ">${ic('brush')}</button><button class="iconbtn" title="Tẩy">${ic('eraser')}</button><button class="iconbtn" title="Hoàn tác (⌘Z)">${ic('undo')}</button><input type="range" min="8" max="90" value="36" id="bsize" aria-label="Cỡ cọ"></div>` : ''}
+      </div>
+      <aside class="v-side">
+        <div class="v-tabs" role="tablist">${[['info', 'Thông số'], ['edit', 'Sửa'], ['upscale', 'Phóng to'], ['vary', 'Biến thể']].map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${tab === k}">${l}</button>`).join('')}</div>
+        <div class="v-body">${bodies[tab]}</div>
+        <div class="v-actions">
+          ${it.draft ? `<button class="btn">${ic('wand')}Hoàn thiện</button>` : ''}
+          <button class="btn">${ic('reuse')}Dùng lại</button><span class="grow"></span>
+          <button class="iconbtn" title="Tải về">${ic('down')}</button>
+          <button class="iconbtn" title="Yêu thích (f)" style="${it.fav ? 'color:var(--gold)' : ''}">${ic('star')}</button>
+          <button class="iconbtn" title="Xoá ảnh">${ic('trash')}</button>
+        </div>
+      </aside>`
+    v.hidden = false
+    const im = $('.v-frame img', v)
+    const dims = () => {
+      if (!im.naturalWidth) return
+      $('#vdim') && ($('#vdim').textContent = `${im.naturalWidth}×${im.naturalHeight}`)
+      $('#vup') && ($('#vup').textContent = `${im.naturalWidth * 2}×${im.naturalHeight * 2}`)
+      if (tab === 'edit') paintable($('#mask'), im)
+    }
+    im.complete ? dims() : im.addEventListener('load', dims)
+    $$('.v-body .seg', v).forEach((sg) => sg.addEventListener('click', (e) => e.target.closest('button') && $$('button', sg).forEach((b) => b.setAttribute('aria-pressed', b === e.target.closest('button')))))
+    $$('.switch', v).forEach((b) => (b.onclick = () => b.setAttribute('aria-checked', b.getAttribute('aria-checked') !== 'true')))
+  }
+  // mask painting for the edit mode
+  function paintable(cv, im) {
+    if (!cv) return
+    cv.width = im.clientWidth
+    cv.height = im.clientHeight
+    const ctx = cv.getContext('2d')
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--state').trim()
+    ctx.globalAlpha = 0.45
+    let down = false
+    const dot = (e) => {
+      const r = cv.getBoundingClientRect()
+      ctx.beginPath()
+      ctx.arc(e.clientX - r.left, e.clientY - r.top, +$('#bsize').value / 2, 0, 7)
+      ctx.fill()
+    }
+    cv.onpointerdown = (e) => ((down = true), cv.setPointerCapture(e.pointerId), dot(e))
+    cv.onpointermove = (e) => down && dot(e)
+    cv.onpointerup = () => (down = false)
+  }
+  const closeViewer = () => (($('#viewer').hidden = true), (S.viewer = null))
+  $('#viewer').addEventListener('click', (e) => {
+    const a = e.target.closest('[data-v]')?.dataset.v
+    const t = e.target.closest('[data-tab]')?.dataset.tab
+    const n = shown().length
+    if (a === 'close') closeViewer()
+    if (a === 'prev') openViewer((S.viewer.i - 1 + n) % n, S.viewer.tab)
+    if (a === 'next') openViewer((S.viewer.i + 1) % n, S.viewer.tab)
+    if (t) openViewer(S.viewer.i, t)
+  })
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (pop) return closePop()
+      if (S.viewer) return closeViewer()
+      if (S.sel.size) return S.sel.clear(), renderTopbar(), renderStream()
+    }
+    if (!S.viewer || e.target.matches('input, textarea')) return
+    const n = shown().length
+    if (e.key === 'ArrowLeft') openViewer((S.viewer.i - 1 + n) % n, S.viewer.tab)
+    if (e.key === 'ArrowRight') openViewer((S.viewer.i + 1) % n, S.viewer.tab)
+    if (e.key === 'i') openViewer(S.viewer.i, 'info')
+  })
+
+  // ---------- settings ----------
+  const settings = $('#settings')
+  $('#openSettings').onclick = () => settings.showModal()
+  $('#tierlist').innerHTML = TIERS.map(([l, to], k) => `<div><span class="muted">${k + 1}</span><span>${l}</span><span class="muted mono">≤ ${to}</span></div>`).join('')
+  settings.querySelector('.switch').onclick = (e) => e.target.setAttribute('aria-checked', e.target.getAttribute('aria-checked') !== 'true')
+
+  // ---------- boot ----------
+  if (innerWidth >= 1400) $('#inspector').classList.add('open')
+  renderInspector()
+  go(Q.get('view') || 'studio')
+  if (Q.get('tab')) (S.charTab = Q.get('tab')), go('chars')
+  if (Q.has('viewer')) openViewer(+Q.get('viewer'), Q.get('vtab') || 'info')
+  if (Q.has('gen')) generate()
+</script>
+</body>
+</html>
