@@ -4,3 +4,5 @@ __pycache__/
 ui/node_modules/
 # internal review log, not part of the project
 REVIEW.md
+# local notes for Claude Code
+CLAUDE.md
