@@ -54,7 +54,7 @@ outfits, history, favourites, presets, and the page state: open tab, layout, fil
 - `STUDIO_DATA=/path scripts/run.sh` puts the data elsewhere. Starting ComfyUI some other way (plain `python main.py`)
   does not see `data/`.
 
-zsh shortcut: `studio status | free | stop | restart` starts / stops the server and frees the RAM held by loaded models
+zsh shortcut: `studio status | start | free | stop | restart` starts / stops the server and frees the RAM held by loaded models
 without stopping it. Setup and options: [scripts/studio.zsh](scripts/studio.zsh).
 
 ## Models

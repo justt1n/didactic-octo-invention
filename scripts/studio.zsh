@@ -10,6 +10,7 @@
 #   studio free          unload models from RAM / GPU and drop the node output cache, without stopping the server.
 #                        The next image is a few seconds slower while the model loads again.
 #   studio stop [-f]     stop the server: gives back all of its RAM
+#   studio start         start the server in this terminal (Ctrl+C to stop); says so if it already runs
 #   studio restart [-f]  stop the server if it runs, then start it again in this terminal (Ctrl+C to stop)
 #
 #   -f: stop even when jobs are queued (those jobs are lost). Without -f the command refuses.
@@ -60,6 +61,10 @@ studio() {
         echo "RAM: $before -> $(_studio_mem $pid)"
       fi
       ;;
+    start)
+      if [[ -n $pid ]]; then echo "Already running (pid ${=pid}): http://127.0.0.1:$port/xianxia/  ('studio restart' to restart)"; return; fi
+      "$_STUDIO_REPO/scripts/run.sh"
+      ;;
     stop | restart)
       if [[ -n $pid ]]; then
         jobs=$(_studio_jobs)
@@ -78,7 +83,7 @@ studio() {
       "$_STUDIO_REPO/scripts/run.sh"
       ;;
     *)
-      echo "Usage: studio status | free | stop [-f] | restart [-f]   (guide: $_STUDIO_REPO/scripts/studio.zsh)"
+      echo "Usage: studio status | start | free | stop [-f] | restart [-f]   (guide: $_STUDIO_REPO/scripts/studio.zsh)"
       return 1
       ;;
   esac
