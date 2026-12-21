@@ -16,7 +16,7 @@ flowchart LR
       build["buildPrompt · lib/graph.ts<br/>form → API graph<br/>guardGraph filters blocked words"]
     end
     routes["Server plugin · __init__.py<br/>loaded by ComfyUI at start<br/>GET /xianxia<br/>GET /xianxia/<br/>GET /xianxia/app.json<br/>GET /xianxia/minor_words.json<br/>POST /xianxia/reveal<br/>POST /xianxia/tags<br/>POST /xianxia/delete<br/>GET /xianxia/meta<br/>GET /xianxia/progress<br/>GET /xianxia/models"]
-    appjson[("app.json<br/>34 fields · 8 toggles · 3 modes<br/>62 nodes · 24 catalog items")]
+    appjson[("app.json<br/>34 fields · 8 toggles · 3 modes<br/>64 nodes · 24 catalog items")]
     minor[("config/minor_words.json<br/>blocked words (minors)")]
     scripts["scripts/<br/>setup.sh · run.sh · studio.zsh"]
   end
@@ -172,6 +172,8 @@ flowchart LR
     n101["101 · ImageScale"]
     n102["102 · VAEEncode"]
     n103["103 · StringFormat"]
+    n140["140 · VAEDecode"]
+    n141["141 · ColorTransfer"]
   end
   subgraph g7["Upscale · toUpscale"]
     n110["110 · LoadImage"]
@@ -182,6 +184,9 @@ flowchart LR
     n115["115 · DetailerForEach<br/>Thêm chi tiết"]
     n116["116 · CLIPTextEncode"]
   end
+  n7 --> n140
+  n10 --> n141
+  n140 --> n141
   n100 --> n101
   n101 --> n102
   n28 --> n103
@@ -284,7 +289,7 @@ flowchart LR
 | toggle face · Sửa mặt (FaceDetailer) | 11–12 |
 | toggle draft · Hoàn thiện từ ảnh nháp | 31–32 |
 | toggle edit · Sửa vùng tô | 80–96 |
-| Variation · toVariation | 100–103 |
+| Variation · toVariation | 100–103, 140–141 |
 | Upscale · toUpscale | 110–116 |
 <!-- /gen:ids -->
 
