@@ -212,6 +212,7 @@ export const probe = async (): Promise<string | null> => null
 export const pushInput = async () => {}
 export const listModels = async (): Promise<ModelInfo[]> => [{ name: 'SemiRealMM_v5.safetensors', arch: 'sdxl' }]
 export const revealOutput = async () => {}
+export const writeTags = async (text: string) => `sitting by lotus pond, playing flute, sunset (từ: ${text})`
 export async function deleteOutputs(files: string[]) {
   outputs = outputs.filter((o) => !files.includes(o))
   return files

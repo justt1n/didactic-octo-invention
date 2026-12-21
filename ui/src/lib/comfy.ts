@@ -237,6 +237,14 @@ export async function revealOutput(file: string): Promise<void> {
   if (!res.ok) throw new ComfyError(`Không mở được thư mục ảnh (HTTP ${res.status})`)
 }
 
+/** A Vietnamese (or mixed) scene description → English tags, written by a small LLM on the machine running ComfyUI. */
+export async function writeTags(text: string): Promise<string> {
+  const res = await fetch('/xianxia/tags', { method: 'POST', body: JSON.stringify({ text }) })
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok || !body.tags) throw new ComfyError(body.error ?? `Không viết được tag (HTTP ${res.status})`)
+  return body.tags
+}
+
 export async function deleteOutputs(files: string[]): Promise<string[]> {
   const res = await fetch('/xianxia/delete', { method: 'POST', body: JSON.stringify({ files }) })
   if (!res.ok) throw new ComfyError(`Không xoá được ảnh (HTTP ${res.status})`)

@@ -72,6 +72,62 @@ async def reveal(request):
     return web.json_response({"ok": True})
 
 
+LLM_NAME = "Qwen3-4B-Instruct-2507-4bit"
+LLM_INSTR = """You turn a scene description for an anime / 2.5D xianxia image model into English Danbooru-style tags.
+Rules:
+- Output one line of comma-separated short tags, 6 to 20 tags, nothing else.
+- Tags for the scene only: place, props, pose, action, gaze, expression, weather, light, time of day, effects.
+- No tags for the character's face, hair colour, eyes, skin, body or clothes; those are set elsewhere. Wind in the hair or clothes is fine.
+- No camera or shot tags (close-up, wide shot, cowboy shot, angle).
+- Keep English tags already in the input as they are. Do not add things that were not asked for.
+
+Examples:
+Input: nàng ngồi trên tảng đá cạnh thác nước, ngoái đầu nhìn lại, ánh trăng
+Output: sitting on rock, waterfall, looking back, over shoulder, moonlight, night
+Input: đứng giữa rừng trúc cầm quạt, mỉm cười, sương mù, cánh hoa đào bay
+Output: standing, bamboo forest, holding fan, smile, fog, falling petals, cherry blossoms
+Input: hồ sen, vách núi, biển mây, cung điện
+Output: lotus pond, cliff, sea of clouds, palace
+
+Input: """
+_llm = {}
+_llm_lock = asyncio.Lock()
+
+
+def _write_tags(text):
+    """Qwen3 4B (4-bit MLX, ~1 s on Apple Silicon) turns a Vietnamese scene description into English tags."""
+    from mlx_lm import generate, load
+    from mlx_lm.sample_utils import make_sampler
+
+    if "model" not in _llm:
+        _llm["model"], _llm["tok"] = load(os.path.join(folder_paths.models_dir, "LLM", LLM_NAME))
+    tok = _llm["tok"]
+    prompt = tok.apply_chat_template([{"role": "user", "content": LLM_INSTR + text}], add_generation_prompt=True, tokenize=False)
+    out = generate(_llm["model"], tok, prompt, max_tokens=160, sampler=make_sampler(temp=0.6, top_p=0.95, top_k=20))
+    line = next((s.strip() for s in out.splitlines() if s.strip()), "")
+    return line.removeprefix("Output:").strip().rstrip(".")
+
+
+@routes.post("/xianxia/tags")
+async def tags(request):
+    """Scene description (Vietnamese or mixed) → English tags for the Tạo ảnh box."""
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    text = body.get("text") if isinstance(body, dict) else None
+    if not isinstance(text, str) or not text.strip() or len(text) > 2000:
+        return web.json_response({"error": "text: 1 to 2000 characters"}, status=400)
+    if not os.path.isdir(os.path.join(folder_paths.models_dir, "LLM", LLM_NAME)):
+        return web.json_response({"error": f"Chưa có model data/models/LLM/{LLM_NAME} (tải: hf download mlx-community/{LLM_NAME})"}, status=501)
+    try:
+        async with _llm_lock:
+            out = await asyncio.to_thread(_write_tags, text.strip())
+    except ImportError:
+        return web.json_response({"error": "Chưa cài mlx-lm (chỉ chạy trên Mac Apple Silicon): pip install mlx-lm"}, status=501)
+    return web.json_response({"tags": out})
+
+
 @routes.post("/xianxia/delete")
 async def delete(request):
     """Delete app outputs by bare filename. Only this app's own PNGs: no paths, no other prefixes."""

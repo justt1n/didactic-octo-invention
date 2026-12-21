@@ -8,7 +8,9 @@ import {
   Gauge,
   Image as ImageIcon,
   Images,
+  Languages,
   Layers,
+  LoaderCircle,
   RotateCcw,
   Save,
   Shirt,
@@ -36,7 +38,7 @@ import { Chip, Composer, LevelPicker, MenuLabel, Option, RunButton, Tile, TileGr
 import { FieldRenderer, randomVariation } from '@/components/FieldRenderer'
 import { ModelPanel } from '@/components/ModelPanel'
 import { handWritten, PromptPanel } from '@/components/PromptPanel'
-import { loadPresets, loadScenes, savePresets, saveScenes, thumbUrl, uploadToInput, viewInputUrl, type Character, type Scene } from '@/lib/comfy'
+import { loadPresets, loadScenes, savePresets, saveScenes, thumbUrl, uploadToInput, viewInputUrl, writeTags, type Character, type Scene } from '@/lib/comfy'
 import {
   applyBuilder,
   blankForm,
@@ -98,6 +100,7 @@ export function StudioComposer({ cfg, values, setValues, onGenerate, chars, onMa
   const [count, setCount] = useState(1)
   const [locked, setLocked] = useState(false)
   const clashAsk = useClashConfirm(cfg)
+  const [writing, setWriting] = useState(false)
   // the one settings tile whose panel is open
   const [tile, setTile] = useState<string | null>(null)
   const [review, setReview] = useState(false)
@@ -167,7 +170,7 @@ export function StudioComposer({ cfg, values, setValues, onGenerate, chars, onMa
         value={sceneText}
         onChange={setScene}
         settled={settled}
-        placeholder="Mô tả cảnh, tư thế, ánh sáng bằng tiếng Anh. Vd: sitting on a rock by a waterfall, looking back over shoulder, moonlight"
+        placeholder="Mô tả cảnh, tư thế, ánh sáng bằng tiếng Anh. Vd: sitting on a rock by a waterfall, looking back over shoulder, moonlight. Gõ tiếng Việt thì bấm Viết tag từ tiếng Việt"
       >
         <Chip
           title="Nhân vật"
@@ -327,6 +330,22 @@ export function StudioComposer({ cfg, values, setValues, onGenerate, chars, onMa
         </Chip>
 
         <WebPromptButton onImport={onImport} />
+        <Button
+          variant="outline"
+          className="h-8 gap-1.5"
+          disabled={writing || !sceneText.trim()}
+          title="Gõ mô tả cảnh bằng tiếng Việt vào ô trên rồi bấm: AI trên máy (Qwen3 4B) viết lại thành tag tiếng Anh. Tag tiếng Anh có sẵn được giữ"
+          onClick={() => {
+            const prev = values
+            setWriting(true)
+            writeTags(sceneText)
+              .then((t) => (setScene(t), toast.success('Đã viết tag từ mô tả', { action: { label: 'Hoàn tác', onClick: () => setValues(prev) } })))
+              .catch((e: Error) => toast.error(e.message))
+              .finally(() => setWriting(false))
+          }}
+        >
+          {writing ? <LoaderCircle className="animate-spin" /> : <Languages />} Viết tag từ tiếng Việt
+        </Button>
 
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {clash.length > 0 && (
