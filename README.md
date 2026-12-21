@@ -50,7 +50,7 @@ generated from the code, so they always match the current version.
   `git pull` does not overwrite it.
 - `config/minor_words.json`: blocked words related to minors. Read on every page load like `app.json`; if the file is
   missing or broken the app shows an error and does not run.
-- Reveal scale: [REVEAL.md](REVEAL.md), [HUONG_DAN_THEM_BAC.md](HUONG_DAN_THEM_BAC.md) (Vietnamese).
+- Reveal scale: [docs/REVEAL.md](docs/REVEAL.md) (how it works), [docs/ADD_REVEAL_TIER.md](docs/ADD_REVEAL_TIER.md) (editing tiers in the UI).
 
 ## UI development
 
@@ -73,7 +73,7 @@ pnpm build        # rebuild ui/dist (commit it with your change) and the generat
 
 ## Content safety
 
-Read [MIEN_TRU_TRACH_NHIEM.md](MIEN_TRU_TRACH_NHIEM.md) (disclaimer, Vietnamese) before use. In short: adult, fictional
+Read [DISCLAIMER.md](DISCLAIMER.md) before use. In short: adult, fictional
 characters only. Every graph the app sends goes through a filter for words related to minors (list in
 `config/minor_words.json`, applied on page reload; logic in `ui/src/lib/reveal.ts` → `guardGraph`). It is a word list, not
 an image classifier, and it does not cover graphs you run yourself in the ComfyUI tab.

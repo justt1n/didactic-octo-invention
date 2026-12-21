@@ -1,34 +1,34 @@
-# Lệnh `studio`: bật / tắt / restart ComfyUI chạy Tiên Hiệp Studio và giải phóng RAM nó chiếm, từ bất kỳ terminal nào.
+# `studio`: start / stop / restart the ComfyUI server running Tiên Hiệp Studio and free the RAM it holds, from any terminal.
 #
-# Cài (zsh; macOS, Linux cần lsof): thêm một dòng vào ~/.zshrc rồi mở terminal mới (hoặc `source ~/.zshrc`):
+# Install (zsh; macOS, or Linux with lsof): add one line to ~/.zshrc, then open a new terminal (or `source ~/.zshrc`):
 #
 #   source ~/code/ComfyUI/custom_nodes/xianxia_app/scripts/studio.zsh
 #
-# Dùng:
+# Usage:
 #
-#   studio status        đang chạy không, pid, RAM đang chiếm, số job trong hàng đợi
-#   studio free          gỡ model khỏi RAM / GPU và xoá cache kết quả node, không cần tắt server.
-#                        Ảnh kế tiếp chậm hơn vài giây vì phải nạp lại model.
-#   studio stop [-f]     tắt server: trả lại toàn bộ RAM
-#   studio restart [-f]  tắt server nếu đang chạy, rồi bật lại ngay trong terminal này (Ctrl+C để tắt)
+#   studio status        running or not, pid, RAM in use, jobs in the queue
+#   studio free          unload models from RAM / GPU and drop the node output cache, without stopping the server.
+#                        The next image is a few seconds slower while the model loads again.
+#   studio stop [-f]     stop the server: gives back all of its RAM
+#   studio restart [-f]  stop the server if it runs, then start it again in this terminal (Ctrl+C to stop)
 #
-#   -f: vẫn tắt khi hàng đợi còn job (các job đó sẽ mất). Không có -f thì lệnh từ chối.
+#   -f: stop even when jobs are queued (those jobs are lost). Without -f the command refuses.
 #
-# Cache trên đĩa không cần dọn tay: ComfyUI xoá temp/ mỗi lần khởi động, app xoá ảnh tải lên tạm
-# (input/xianxia/tmp) cũ hơn 7 ngày. output/ là ảnh đã tạo, không phải cache.
+# Disk caches need no manual cleanup: ComfyUI empties temp/ on every start, and the app deletes temporary uploads
+# (input/xianxia/tmp) older than 7 days. output/ holds the images you made, not a cache.
 #
-# Tuỳ chỉnh bằng biến môi trường (đặt trước dòng source):
-#   STUDIO_PORT    cổng, mặc định 8188
-#   STUDIO_ARGS    cờ cho main.py, mặc định "--preview-method latent2rgb --use-pytorch-cross-attention"
-#                  (cờ sau nhanh hơn 11–17% trên Mac Apple Silicon)
-#   STUDIO_PYTHON  python của ComfyUI, mặc định venv/bin/python trong thư mục ComfyUI
+# Options, as environment variables (set them before the source line):
+#   STUDIO_PORT    port, default 8188
+#   STUDIO_ARGS    flags for main.py, default "--preview-method latent2rgb --use-pytorch-cross-attention"
+#                  (the second one is 11–17% faster on Apple Silicon Macs)
+#   STUDIO_PYTHON  ComfyUI's python, default venv/bin/python in the ComfyUI folder
 
-# ComfyUI = 3 cấp trên thư mục chứa file này (scripts -> xianxia_app -> custom_nodes -> ComfyUI)
+# ComfyUI = 3 levels above this file's folder (scripts -> xianxia_app -> custom_nodes -> ComfyUI)
 _STUDIO_COMFY=${${(%):-%x}:A:h:h:h:h}
 
 _studio_pid() { lsof -tiTCP:${STUDIO_PORT:-8188} -sTCP:LISTEN 2>/dev/null }
 
-# RAM thật của tiến trình (gồm cả bộ nhớ GPU trên Mac), ví dụ "5321M"
+# real memory of the process (GPU memory included on a Mac), e.g. "5321M"
 _studio_mem() {
   if [[ $OSTYPE == darwin* ]]; then top -l 1 -pid $1 -stats mem 2>/dev/null | tail -1
   else echo "$(( $(ps -o rss= -p $1) / 1024 ))M"; fi
@@ -44,17 +44,17 @@ studio() {
   pid=$(_studio_pid)
   case "$1" in
     status)
-      if [[ -z $pid ]]; then echo "ComfyUI chưa chạy (cổng $port)."; return; fi
-      echo "Đang chạy: pid ${=pid}, RAM $(_studio_mem $pid), ${$(_studio_jobs):-?} job trong hàng đợi, http://127.0.0.1:$port/xianxia/"
+      if [[ -z $pid ]]; then echo "ComfyUI is not running (port $port)."; return; fi
+      echo "Running: pid ${=pid}, RAM $(_studio_mem $pid), ${$(_studio_jobs):-?} job(s) queued, http://127.0.0.1:$port/xianxia/"
       ;;
     free)
-      if [[ -z $pid ]]; then echo "ComfyUI chưa chạy, không có gì để giải phóng."; return; fi
+      if [[ -z $pid ]]; then echo "ComfyUI is not running, nothing to free."; return; fi
       before=$(_studio_mem $pid)
       curl -s --max-time 5 -X POST -H 'Content-Type: application/json' -d '{"unload_models": true, "free_memory": true}' \
-        http://127.0.0.1:$port/free >/dev/null || { echo "Không gọi được /free."; return 1; }
+        http://127.0.0.1:$port/free >/dev/null || { echo "Could not call /free."; return 1; }
       jobs=$(_studio_jobs)
       if (( ${jobs:-0} > 0 )); then
-        echo "Đã yêu cầu giải phóng; đang có $jobs job nên RAM được trả sau khi job hiện tại xong."
+        echo "Free requested; $jobs job(s) queued, so the RAM comes back once the current job ends."
       else
         sleep 3
         echo "RAM: $before -> $(_studio_mem $pid)"
@@ -64,23 +64,23 @@ studio() {
       if [[ -n $pid ]]; then
         jobs=$(_studio_jobs)
         if (( ${jobs:-0} > 0 )) && [[ $2 != -f ]]; then
-          echo "Đang có $jobs job trong hàng đợi. Chạy 'studio $1 -f' để vẫn tắt (các job đó sẽ mất)."
+          echo "$jobs job(s) in the queue. Run 'studio $1 -f' to stop anyway (those jobs are lost)."
           return 1
         fi
-        echo "Tắt ComfyUI (pid ${=pid}, RAM $(_studio_mem $pid))..."
+        echo "Stopping ComfyUI (pid ${=pid}, RAM $(_studio_mem $pid))..."
         kill ${=pid}
         for _ in {1..20}; do [[ -z $(_studio_pid) ]] && break; sleep 0.5; done
         if [[ -n $(_studio_pid) ]]; then kill -9 ${=pid}; sleep 1; fi
       elif [[ $1 == stop ]]; then
-        echo "ComfyUI chưa chạy."
+        echo "ComfyUI is not running."
       fi
       [[ $1 == stop ]] && return
-      echo "Bật ComfyUI: http://127.0.0.1:$port/xianxia/  (Ctrl+C để tắt)"
+      echo "Starting ComfyUI: http://127.0.0.1:$port/xianxia/  (Ctrl+C to stop)"
       (cd $_STUDIO_COMFY && ${STUDIO_PYTHON:-venv/bin/python} main.py --port $port \
         ${=${STUDIO_ARGS:---preview-method latent2rgb --use-pytorch-cross-attention}})
       ;;
     *)
-      echo "Dùng: studio status | free | stop [-f] | restart [-f]   (hướng dẫn: $_STUDIO_COMFY/custom_nodes/xianxia_app/scripts/studio.zsh)"
+      echo "Usage: studio status | free | stop [-f] | restart [-f]   (guide: $_STUDIO_COMFY/custom_nodes/xianxia_app/scripts/studio.zsh)"
       return 1
       ;;
   esac

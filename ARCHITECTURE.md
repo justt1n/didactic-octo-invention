@@ -284,7 +284,8 @@ Adding a node:
 
 `guardGraph` (`reveal.ts`) runs on the finished graph, so it also covers text that never passes through the form (catalog,
 `app.json`, transforms). The word list lives in `config/minor_words.json`; the app checks the file at page load and refuses
-to run if it is broken. See also [MIEN_TRU_TRACH_NHIEM.md](MIEN_TRU_TRACH_NHIEM.md) (disclaimer, Vietnamese).
+to run if it is broken. See also [DISCLAIMER.md](DISCLAIMER.md) and
+[docs/REVEAL.md](docs/REVEAL.md).
 
 ## Checks
 

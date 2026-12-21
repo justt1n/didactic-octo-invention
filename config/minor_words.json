@@ -1,5 +1,5 @@
 {
-  "_doc": "Từ liên quan tới trẻ vị thành niên. negative: luôn thêm vào mọi negative prompt. positive: regex (mỗi dòng một nhánh, không phân biệt hoa thường, khớp nguyên từ) bị xoá khỏi mọi prompt dương và báo lỗi khi lưu mặc định. Sửa xong chỉ cần tải lại trang /xianxia/, không cần build. Trong JSON, dấu \\ của regex viết thành \\\\ (\\\\w, \\\\d). File lỗi (JSON hỏng, regex sai, từ negative không khớp dòng positive nào) thì app báo lỗi và không chạy.",
+  "_doc": "Words related to minors. negative: always appended to every negative prompt. positive: regex patterns (one alternative per line, case-insensitive, whole words) removed from every positive prompt and reported as errors when saving defaults. Takes effect on reloading /xianxia/, no build needed. In JSON, write a regex backslash as \\\\ (\\\\w, \\\\d). If the file is broken (invalid JSON, a bad regex, a negative word no positive line matches) the app shows an error and does not run.",
   "negative": [
     "child",
     "kid",

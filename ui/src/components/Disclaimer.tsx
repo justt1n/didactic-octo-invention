@@ -1,4 +1,4 @@
-/** Terms of use shown in Settings; the same text is in MIEN_TRU_TRACH_NHIEM.md for the handover. */
+/** Terms of use shown in Settings; the same terms in English are in DISCLAIMER.md. */
 export function Disclaimer() {
   return (
     <section className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/5 p-4" aria-labelledby="disclaimer-title">

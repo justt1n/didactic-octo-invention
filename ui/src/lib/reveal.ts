@@ -4,7 +4,7 @@ import { valueOf } from './prompt'
 /**
  * "Độ gợi cảm" (reveal) scale: level -> tier -> prompt weight, and the workflow nodes that carry it.
  * Defaults live in app.json "reveal"; the Settings page saves an edited copy to user/default/xianxia_reveal.json,
- * which replaces it (App.tsx). Mapping and how to add tiers: ../../../REVEAL.md
+ * which replaces it (App.tsx). Mapping and how to add tiers: ../../../docs/REVEAL.md
  */
 export type RevealTier = {
   label: string
@@ -24,7 +24,7 @@ export type RevealConfig = {
   base_cap: number
 }
 
-/** Workflow nodes the scale writes to; see REVEAL.md for the full chain. */
+/** Workflow nodes the scale writes to; see docs/REVEAL.md for the full chain. */
 export const REVEAL_NODES = { level: '20', tier: '21', weight: '22', tags: '23', gain: '47', baseWeight: '60' } as const
 
 const round2 = (x: number) => Math.round(x * 100) / 100
