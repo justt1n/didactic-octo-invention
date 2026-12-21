@@ -12,13 +12,14 @@
 />
 <!--
   Static mockup of the "direction A" revamp: image-first canvas, floating prompt dock, inspector on the right,
-  edit / upscale / vary as modes of the viewer. Every tile reuses the two sample images in img/; ?ph shows
+  edit / upscale / vary as modes of the viewer. The logo is a placeholder (TODO(logo)).
+  Every tile reuses the two sample images in img/; ?ph shows
   placeholders instead. Captions and metadata are fake.
 -->
 <style>
   /* ---------- themes ---------- */
   :root,
-  [data-theme='tuvan'] {
+  [data-theme='tim'] {
     --bg: #15121c;
     --surface: #1c1826;
     --surface-2: #272135;
@@ -27,14 +28,13 @@
     --muted: #9c93b0;
     --state: #c3b1f2;
     --state-soft: rgba(195, 177, 242, 0.14);
-    --seal: #cf4a3c;
-    --seal-ink: #fff3ee;
+    --hot: #f28fb0;
     --gold: #cdb07a;
     --glass: rgba(28, 24, 38, 0.78);
     --shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.7);
     color-scheme: dark;
   }
-  [data-theme='mangoc'] {
+  [data-theme='xanh'] {
     --bg: #0e1314;
     --surface: #151c1d;
     --surface-2: #1e2829;
@@ -43,14 +43,13 @@
     --muted: #8b9c96;
     --state: #80c9ad;
     --state-soft: rgba(128, 201, 173, 0.14);
-    --seal: #c9533f;
-    --seal-ink: #fff3ee;
+    --hot: #e8b45a;
     --gold: #c4a86e;
     --glass: rgba(21, 28, 29, 0.8);
     --shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.75);
     color-scheme: dark;
   }
-  [data-theme='suongsom'] {
+  [data-theme='sang'] {
     --bg: #e6eae8;
     --surface: #f5f7f6;
     --surface-2: #dbe1de;
@@ -59,8 +58,7 @@
     --muted: #5f6b67;
     --state: #2c7a65;
     --state-soft: rgba(44, 122, 101, 0.12);
-    --seal: #b8392d;
-    --seal-ink: #fff6f2;
+    --hot: #c2410c;
     --gold: #93733a;
     --glass: rgba(245, 247, 246, 0.82);
     --shadow: 0 24px 50px -24px rgba(30, 50, 45, 0.35);
@@ -90,12 +88,9 @@
   .app { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; height: 100svh; }
 
   .rail { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 0 14px; border-right: 1px solid var(--line); }
-  .brand {
-    display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 18px;
-    background: var(--seal); color: var(--seal-ink); border-radius: 7px;
-    font: 600 22px/1 'Songti SC', 'STSong', 'Noto Serif SC', serif;
-    box-shadow: inset 0 0 0 3px var(--seal), inset 0 0 0 4.5px color-mix(in srgb, var(--seal-ink) 55%, transparent);
-  }
+  /* TODO(logo): placeholder mark, swap for the real logo once there is one */
+  .brand { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 18px; border-radius: 12px; background: var(--surface-2); color: var(--state); }
+  .brand svg.i { width: 20px; height: 20px; fill: currentColor; stroke: none; }
   .nav {
     display: flex; flex-direction: column; align-items: center; gap: 4px; width: 64px; padding: 9px 0 7px;
     border-radius: 12px; color: var(--muted); font-size: 10.5px; line-height: 1.2; transition: color 0.15s, background 0.15s;
@@ -104,7 +99,7 @@
   .nav:hover { color: var(--text); background: var(--surface); }
   .nav[aria-current='page'] { color: var(--text); background: var(--surface-2); }
   .nav[aria-current='page'] svg.i { color: var(--state); }
-  .nav .badge { font-size: 9.5px; color: var(--seal); font-weight: 600; }
+  .nav .badge { font-size: 9.5px; color: var(--hot); font-weight: 600; }
   .rail .spacer { flex: 1; }
   .swatches { display: flex; flex-direction: column; gap: 7px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
   .swatch { width: 18px; height: 18px; border-radius: 50%; box-shadow: 0 0 0 1px var(--line); }
@@ -156,7 +151,7 @@
   .tile:hover img { transform: scale(1.025); }
   .ph {
     display: grid !important; place-items: center; color: color-mix(in srgb, var(--text) 18%, transparent);
-    font: 600 40px 'Songti SC', serif; background: radial-gradient(120% 90% at 30% 20%, var(--surface-2), var(--surface));
+    background: radial-gradient(120% 90% at 30% 20%, var(--surface-2), var(--surface));
   }
   .tile .cap {
     position: absolute; inset: auto 0 0 0; padding: 28px 10px 8px; font-size: 12px; color: #fff;
@@ -208,7 +203,7 @@
   .status .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--state); animation: pulse 1.4s infinite; }
   .status b { color: var(--text); font-weight: 500; }
   .status .cancel { margin-left: auto; font-size: 12px; color: var(--muted); }
-  .status .cancel:hover { color: var(--seal); }
+  .status .cancel:hover { color: var(--hot); }
   @keyframes pulse { 50% { opacity: 0.35; } }
   .dock-body { display: flex; gap: 14px; align-items: flex-end; }
   .dock-main { flex: 1; min-width: 0; }
@@ -234,21 +229,17 @@
   .chip .n { min-width: 17px; height: 17px; padding: 0 5px; border-radius: 9px; background: var(--state); color: var(--bg); font-size: 10.5px; font-weight: 600; line-height: 17px; }
   .ratio { display: inline-block; border: 1.6px solid currentColor; border-radius: 2px; }
 
-  /* the seal: brand mark and the one "do it" button */
-  .seal {
-    position: relative; flex: none; display: grid; place-items: center; align-content: center; gap: 1px; width: 66px; height: 66px;
-    border-radius: 10px; background: var(--seal); color: var(--seal-ink); line-height: 1.1;
-    box-shadow: inset 0 0 0 4px var(--seal), inset 0 0 0 5.5px color-mix(in srgb, var(--seal-ink) 50%, transparent), 0 10px 24px -10px var(--seal);
-    transition: transform 0.12s, filter 0.15s;
+  /* the one "do it" button */
+  .go {
+    flex: none; display: grid; place-items: center; align-content: center; gap: 1px; width: 66px; height: 66px;
+    border-radius: 18px; background: var(--state); color: var(--bg); line-height: 1.1;
+    box-shadow: 0 10px 28px -12px var(--state); transition: transform 0.12s, filter 0.15s;
   }
-  .seal:hover { filter: brightness(1.08); }
-  .seal b { font-size: 16px; font-weight: 600; letter-spacing: 0.01em; }
-  .seal small { font-size: 10.5px; opacity: 0.85; }
-  .seal::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 0 var(--seal); opacity: 0; }
-  .seal.pressed { animation: stamp 0.42s cubic-bezier(0.3, 0.7, 0.3, 1); }
-  .seal.pressed::after { animation: ink 0.7s ease-out; }
-  @keyframes stamp { 0% { transform: none; } 35% { transform: scale(0.88) rotate(-3deg); } 100% { transform: none; } }
-  @keyframes ink { 0% { opacity: 0.55; box-shadow: 0 0 0 0 var(--seal); } 100% { opacity: 0; box-shadow: 0 0 0 22px var(--seal); } }
+  .go:hover { filter: brightness(1.08); }
+  .go b { font-size: 16px; font-weight: 600; }
+  .go small { font-size: 10.5px; opacity: 0.8; }
+  .go.pressed { animation: press 0.3s ease-out; }
+  @keyframes press { 40% { transform: scale(0.92); } }
 
   /* popovers from dock chips open upwards */
   .pop {
@@ -272,7 +263,7 @@
   .ladder .val b { font: 600 34px/1 'Cormorant Garamond', serif; }
   .ladder .tiers { display: flex; gap: 2px; margin-top: 10px; }
   .ladder .tiers span { flex: 1; height: 4px; border-radius: 2px; background: var(--surface-2); }
-  .ladder .tiers span.on { background: linear-gradient(90deg, var(--state), var(--seal)); background-size: 600% 100%; }
+  .ladder .tiers span.on { background: linear-gradient(90deg, var(--state), var(--hot)); background-size: 600% 100%; }
   .ladder .names { display: flex; justify-content: space-between; margin-top: 6px; font-size: 10.5px; color: var(--muted); }
   input[type='range'] { width: 100%; accent-color: var(--state); }
 
@@ -395,7 +386,7 @@
     .inspector.open { position: fixed; inset: 0 0 0 auto; z-index: 20; width: min(348px, 100%); background: var(--surface); }
     .viewer { grid-template-columns: 1fr; grid-template-rows: 55svh 1fr; }
     .v-stage { padding: 44px 12px 12px; }
-    .seal { width: 56px; height: 56px; }
+    .go { width: 56px; height: 56px; }
     .dock { left: 10px; right: 10px; width: auto; transform: none; bottom: 10px; padding: 10px; }
     .dock-body { gap: 8px; }
     .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
@@ -434,6 +425,7 @@
     <symbol id="i-flame" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3a2.5 2.5 0 0 0 2.5 2.5z" /></symbol>
     <symbol id="i-gauge" viewBox="0 0 24 24"><path d="m12 14 4-4" /><path d="M3.3 19a10 10 0 1 1 17.4 0" /></symbol>
     <symbol id="i-images" viewBox="0 0 24 24"><rect x="3" y="5" width="14" height="14" rx="2" /><path d="M7 2h12a2 2 0 0 1 2 2v12" /><path d="m3 15 4-4 6 6" /></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.9 3.6 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.4 0 5.6 3.4 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z" /></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
     <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></symbol>
     <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></symbol>
@@ -451,7 +443,8 @@
 
 <div class="app">
   <nav class="rail" aria-label="Trang">
-    <div class="brand" title="Tiên Hiệp Studio">仙</div>
+    <!-- TODO(logo): placeholder, replace with the real logo -->
+    <div class="brand" title="Logo tạm, sẽ thay sau"><svg class="i"><use href="#i-heart" /></svg></div>
     <button class="nav" data-view="studio" aria-current="page"><svg class="i"><use href="#i-spark" /></svg>Tạo ảnh<span class="badge" id="qbadge"></span></button>
     <button class="nav" data-view="random"><svg class="i"><use href="#i-dice" /></svg>Ngẫu nhiên</button>
     <button class="nav" data-view="chars"><svg class="i"><use href="#i-users" /></svg>Nhân vật</button>
@@ -459,9 +452,9 @@
     <button class="nav" title="Mở ComfyUI editor (tab mới)"><svg class="i"><use href="#i-flow" /></svg>ComfyUI</button>
     <button class="nav" id="openSettings"><svg class="i"><use href="#i-gear" /></svg>Cài đặt</button>
     <div class="swatches" role="group" aria-label="Theme (chỉ có trong mockup)">
-      <button class="swatch" data-theme-pick="tuvan" title="Tử Vân · mây tím" style="background: linear-gradient(135deg, #272135 50%, #c3b1f2 50%)"></button>
-      <button class="swatch" data-theme-pick="mangoc" title="Mặc Ngọc · mực và ngọc" style="background: linear-gradient(135deg, #1e2829 50%, #80c9ad 50%)"></button>
-      <button class="swatch" data-theme-pick="suongsom" title="Sương Sớm · sáng" style="background: linear-gradient(135deg, #f5f7f6 50%, #2c7a65 50%)"></button>
+      <button class="swatch" data-theme-pick="tim" title="Tím đêm" style="background: linear-gradient(135deg, #272135 50%, #c3b1f2 50%)"></button>
+      <button class="swatch" data-theme-pick="xanh" title="Xanh mint" style="background: linear-gradient(135deg, #1e2829 50%, #80c9ad 50%)"></button>
+      <button class="swatch" data-theme-pick="sang" title="Sáng" style="background: linear-gradient(135deg, #f5f7f6 50%, #2c7a65 50%)"></button>
     </div>
   </nav>
 
@@ -489,7 +482,7 @@
           <div class="chips" id="chips"></div>
         </div>
         <div id="tuneSlot"></div>
-        <button class="seal" id="seal" title="Tạo (⌘ ↵)"><b id="sealVerb">Tạo</b><small id="sealCount">4 ảnh</small></button>
+        <button class="go" id="go" title="Tạo (⌘ ↵)"><b id="goVerb">Tạo</b><small id="goCount">4 ảnh</small></button>
       </div>
     </div>
   </main>
@@ -579,7 +572,6 @@
   window.ph = (el) => {
     const d = document.createElement('div')
     d.className = 'ph ' + el.className
-    d.textContent = '仙'
     el.replaceWith(d)
   }
 
@@ -590,7 +582,7 @@
     $$('[data-theme-pick]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.themePick === t))
   }
   $$('[data-theme-pick]').forEach((b) => (b.onclick = () => setTheme(b.dataset.themePick)))
-  setTheme(Q.get('theme') || localStorage.getItem('mockup-theme') || 'tuvan')
+  setTheme(Q.get('theme') || localStorage.getItem('mockup-theme') || 'tim')
 
   // ---------- topbar ----------
   function renderTopbar() {
@@ -721,8 +713,8 @@
     const tune = c.includes('id="tune"')
     $('#chips').innerHTML = c.replace(/<button class="chip ghost" id="tune"[\s\S]*?<\/button>/, '')
     $('#tuneSlot').innerHTML = tune ? tuneChip() : ''
-    $('#sealVerb').textContent = mode === 'wardrobe' ? 'Thử' : 'Tạo'
-    $('#sealCount').textContent = mode === 'wardrobe' ? 'bộ đồ' : mode === 'chars' ? `${S.count} mặt` : `${S.count} ảnh`
+    $('#goVerb').textContent = mode === 'wardrobe' ? 'Thử' : 'Tạo'
+    $('#goCount').textContent = mode === 'wardrobe' ? 'bộ đồ' : mode === 'chars' ? `${S.count} mặt` : `${S.count} ảnh`
     $('#tune') && ($('#tune').onclick = toggleInspector)
   }
 
@@ -802,19 +794,19 @@
   })
   document.addEventListener('click', closePop)
 
-  // ---------- generate: the seal ----------
-  const seal = $('#seal')
+  // ---------- generate ----------
+  const goBtn = $('#go')
   function generate() {
-    seal.classList.remove('pressed')
-    void seal.offsetWidth
-    seal.classList.add('pressed')
+    goBtn.classList.remove('pressed')
+    void goBtn.offsetWidth
+    goBtn.classList.add('pressed')
     const pool = items.map((it) => it.n)
     for (let k = 0; k < S.count; k++) S.jobs.push({ id: Math.random().toString(36).slice(2), n: pool[(Math.random() * pool.length) | 0], p: 0, state: 'wait', started: 0 })
     if (S.view === 'chars') go('studio')
     $('#scroll').scrollTo({ top: 0, behavior: 'smooth' })
     renderStream()
   }
-  seal.onclick = generate
+  goBtn.onclick = generate
   $('#prompt').addEventListener('keydown', (e) => (e.metaKey || e.ctrlKey) && e.key === 'Enter' && (e.preventDefault(), generate()))
 
   const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
