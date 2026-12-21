@@ -80,7 +80,7 @@ export type AppConfig = {
   /** shipped per-model settings: a model never tuned here gets `values` when its file name contains a `match` word */
   model_presets?: { match: string[]; values: Values }[]
   /** Mô tả tự nhiên screen: Z-Image graph filled from its own fields; `locked` is always appended to the prompt */
-  natural?: { workflow: Graph; fields: Field[]; locked: { target: string; text: string } }
+  natural?: { workflow: Graph; fields: Field[]; toggles?: Toggle[]; locked: { target: string; text: string } }
 }
 
 /** `step` of a Mô tả tự nhiên job: buildPrompt fills `natural.workflow` instead of the SDXL one */
@@ -275,9 +275,24 @@ function fillFields(g: Graph, fields: Field[], values: Values) {
   }
 }
 
-/** Form of the Mô tả tự nhiên screen with every field at its default. */
+/** Each toggle's on/off edits, in list order (a later toggle sees what an earlier one rewired). */
+function applyToggles(g: Graph, toggles: Toggle[], values: Values) {
+  for (const t of toggles) {
+    if (toggleOn(t, values)) {
+      for (const [target, v] of Object.entries(t.on?.set ?? {})) set(g, target, v)
+      for (const n of t.on?.remove ?? []) delete g[n]
+      continue
+    }
+    for (const [target, link] of Object.entries(t.off.rewire ?? {})) set(g, target, link)
+    for (const [n, input] of Object.entries(t.off.bypass ?? {})) bypass(g, n, input)
+    for (const n of t.off.remove ?? []) delete g[n]
+  }
+}
+
+/** Form of the Mô tả tự nhiên screen with every field and toggle at its default. */
 export const naturalDefaults = (cfg: AppConfig): Values => ({
   ...Object.fromEntries((cfg.natural?.fields ?? []).map((f) => [f.id, f.default])),
+  ...Object.fromEntries((cfg.natural?.toggles ?? []).map((t) => [`toggle.${t.id}`, t.default])),
   step: NATURAL,
 })
 
@@ -286,6 +301,7 @@ function buildNatural(cfg: AppConfig, values: Values): Graph {
   const n = cfg.natural!
   const g: Graph = structuredClone(n.workflow)
   fillFields(g, n.fields, values)
+  applyToggles(g, n.toggles ?? [], values)
   const [node, input] = n.locked.target.split('.')
   const text = String(g[node]?.inputs[input] ?? '').trim()
   if (g[node]) g[node].inputs[input] = [text, n.locked.text].filter(Boolean).join(text && !/[.!?]$/.test(text) ? '. ' : ' ')
@@ -302,16 +318,7 @@ export function buildPrompt(cfg: AppConfig, values: Values): Graph {
   if (negs.length)
     values = { ...values, negative: [values.negative ?? cfg.fields.find((f) => f.id === 'negative')?.default, ...negs].filter(Boolean).join(', ') }
   fillFields(g, cfg.fields, values)
-  for (const t of cfg.toggles) {
-    if (toggleOn(t, values)) {
-      for (const [target, v] of Object.entries(t.on?.set ?? {})) set(g, target, v)
-      for (const n of t.on?.remove ?? []) delete g[n]
-      continue
-    }
-    for (const [target, link] of Object.entries(t.off.rewire ?? {})) set(g, target, link)
-    for (const [n, input] of Object.entries(t.off.bypass ?? {})) bypass(g, n, input)
-    for (const n of t.off.remove ?? []) delete g[n]
-  }
+  applyToggles(g, cfg.toggles, values)
   // prompts typed by hand in "Prompt tổng" replace what the picks compose (an area edit keeps its own prompt)
   const hand = (k: string) => withoutMinorWords(String(values[k] ?? ''))
   if (hand('prompt_override') && !values.edit_image) for (const n of ['4', '63']) if (g[n]) g[n].inputs.text = hand('prompt_override')

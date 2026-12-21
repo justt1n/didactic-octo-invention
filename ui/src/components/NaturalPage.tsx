@@ -1,6 +1,7 @@
 import { PenLine } from 'lucide-react'
 import { toast } from 'sonner'
 import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { Pills, RunButton } from '@/components/Controls'
 import { FieldRenderer, randomSeed } from '@/components/FieldRenderer'
@@ -72,7 +73,7 @@ export function NaturalPage({ cfg, values, setValues, onGenerate }: Props) {
         <Pills label="Số ảnh" options={COUNTS.map((n) => ({ value: n, label: n }))} value={count} onChange={(n) => set('count', n)} />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        {(['seed', 'steps'] as const).map((id) => {
+        {(['seed', 'steps', 'sampler'] as const).map((id) => {
           const f = field(id)
           return (
             f && (
@@ -88,6 +89,17 @@ export function NaturalPage({ cfg, values, setValues, onGenerate }: Props) {
             )
           )
         })}
+      </div>
+      <div className="space-y-3">
+        {(cfg.natural?.toggles ?? []).map((t) => (
+          <div key={t.id} className="flex items-start gap-3">
+            <Switch id={`natural-${t.id}`} checked={Boolean(values[`toggle.${t.id}`] ?? t.default)} onCheckedChange={(on) => set(`toggle.${t.id}`, on)} />
+            <div className="space-y-0.5">
+              <Label htmlFor={`natural-${t.id}`}>{t.label}</Label>
+              {t.hint && <p className="text-muted-foreground text-xs">{t.hint}</p>}
+            </div>
+          </div>
+        ))}
       </div>
       <details open className="rounded-lg border px-3 py-2">
         <summary className="cursor-pointer text-sm font-medium">Model Z-Image (3 file)</summary>

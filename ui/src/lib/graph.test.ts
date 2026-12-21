@@ -388,7 +388,15 @@ test('Mô tả tự nhiên fills the Z-Image graph, appends the adult sentence a
   const v = { ...naturalDefaults(cfg), prompt: 'A woman on a misty cliff', seed: 5, size: 'square', steps: 10 }
   const g = buildPrompt(cfg, v)
   expect(g['203'].inputs.text).toBe('A woman on a misty cliff. Every person in the image is an adult.')
-  expect(g['208'].inputs).toMatchObject({ seed: 5, steps: 10, cfg: 1, sampler_name: 'res_multistep' })
+  expect(g['208'].inputs).toMatchObject({ seed: 5, steps: 10, cfg: 1, sampler_name: 'euler' })
+  // hires and face fix on by default: save <- face fix <- hires decode, all on the same seed
+  expect(g['210'].inputs.images).toEqual(['214', 0])
+  expect(g['214'].inputs).toMatchObject({ image: ['213', 0], seed: 5 })
+  expect(g['212'].inputs.seed).toBe(5)
+  const plain = buildPrompt(cfg, { ...v, 'toggle.hires': false, 'toggle.face': false, sampler: 'res_multistep' })
+  expect(plain['210'].inputs.images).toEqual(['209', 0])
+  expect(plain['208'].inputs.sampler_name).toBe('res_multistep')
+  expect(buildPrompt(cfg, { ...v, 'toggle.hires': false })['214'].inputs.image).toEqual(['209', 0])
   expect(g['205'].inputs).toMatchObject({ width: 1024, height: 1024 })
   expect(g['201'].inputs.unet_name).toBe('z_image_turbo_bf16.safetensors')
   expect(String(buildPrompt(cfg, { ...v, prompt: 'A loli on a cliff.' })['203'].inputs.text)).not.toMatch(/loli/i)

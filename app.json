@@ -1599,7 +1599,9 @@
     "85": "Sửa vùng tô",
     "112": "Phóng to (ESRGAN)",
     "115": "Thêm chi tiết",
-    "208": "Tạo ảnh (Z-Image)"
+    "208": "Tạo ảnh (Z-Image)",
+    "212": "Hires (Z-Image)",
+    "214": "Sửa mặt (Z-Image)"
   },
   "steps": {
     "character": {
@@ -4443,7 +4445,9 @@
         "type": "seed",
         "default": 0,
         "targets": [
-          "208.seed"
+          "208.seed",
+          "212.seed",
+          "214.seed"
         ],
         "lockable": true,
         "hint": "Mở khoá: mỗi ảnh một seed mới. Khoá: giữ seed, nhiều ảnh thì seed tăng dần"
@@ -4459,6 +4463,33 @@
           "208.steps"
         ],
         "hint": "Turbo vẽ đủ ở 8 bước; tăng lên 12 nếu chi tiết còn nhoè"
+      },
+      {
+        "id": "sampler",
+        "label": "Sampler",
+        "type": "select",
+        "default": "euler",
+        "hint": "Euler theo workflow mẫu trên Civitai; res_multistep theo mẫu gốc của ComfyUI",
+        "options": [
+          {
+            "value": "euler",
+            "label": "Euler",
+            "set": {
+              "208.sampler_name": "euler",
+              "212.sampler_name": "euler",
+              "214.sampler_name": "euler"
+            }
+          },
+          {
+            "value": "res_multistep",
+            "label": "Res multistep",
+            "set": {
+              "208.sampler_name": "res_multistep",
+              "212.sampler_name": "res_multistep",
+              "214.sampler_name": "res_multistep"
+            }
+          }
+        ]
       },
       {
         "id": "model",
@@ -4590,7 +4621,7 @@
           "seed": 0,
           "steps": 8,
           "cfg": 1,
-          "sampler_name": "res_multistep",
+          "sampler_name": "euler",
           "scheduler": "simple",
           "positive": [
             "203",
@@ -4627,12 +4658,173 @@
         "class_type": "SaveImage",
         "inputs": {
           "images": [
-            "209",
+            "214",
             0
           ],
           "filename_prefix": "xianxia_app"
         }
+      },
+      "211": {
+        "class_type": "LatentUpscaleBy",
+        "inputs": {
+          "samples": [
+            "208",
+            0
+          ],
+          "upscale_method": "bislerp",
+          "scale_by": 1.2
+        },
+        "_meta": {
+          "title": "Hires: phóng latent ×1.2 (toggle hires)"
+        }
+      },
+      "212": {
+        "class_type": "KSampler",
+        "inputs": {
+          "model": [
+            "207",
+            0
+          ],
+          "seed": 0,
+          "steps": 8,
+          "cfg": 1,
+          "sampler_name": "euler",
+          "scheduler": "simple",
+          "positive": [
+            "203",
+            0
+          ],
+          "negative": [
+            "204",
+            0
+          ],
+          "latent_image": [
+            "211",
+            0
+          ],
+          "denoise": 0.65
+        },
+        "_meta": {
+          "title": "Hires Z-Image (denoise dưới 0.65 thì nhoè)"
+        }
+      },
+      "213": {
+        "class_type": "VAEDecode",
+        "inputs": {
+          "samples": [
+            "212",
+            0
+          ],
+          "vae": [
+            "206",
+            0
+          ]
+        }
+      },
+      "215": {
+        "class_type": "UltralyticsDetectorProvider",
+        "inputs": {
+          "model_name": "bbox/face_yolov8m.pt"
+        },
+        "_meta": {
+          "title": "Nhận diện mặt (toggle face)"
+        }
+      },
+      "214": {
+        "class_type": "FaceDetailer",
+        "inputs": {
+          "image": [
+            "213",
+            0
+          ],
+          "model": [
+            "207",
+            0
+          ],
+          "clip": [
+            "202",
+            0
+          ],
+          "vae": [
+            "206",
+            0
+          ],
+          "positive": [
+            "203",
+            0
+          ],
+          "negative": [
+            "204",
+            0
+          ],
+          "bbox_detector": [
+            "215",
+            0
+          ],
+          "guide_size": 512,
+          "guide_size_for": true,
+          "max_size": 2432,
+          "seed": 0,
+          "steps": 2,
+          "cfg": 1,
+          "sampler_name": "euler",
+          "scheduler": "simple",
+          "denoise": 0.5,
+          "feather": 7,
+          "noise_mask": true,
+          "force_inpaint": false,
+          "bbox_threshold": 0.5,
+          "bbox_dilation": 0,
+          "bbox_crop_factor": 4,
+          "sam_detection_hint": "center-1",
+          "sam_dilation": 0,
+          "sam_threshold": 0.93,
+          "sam_bbox_expansion": 0,
+          "sam_mask_hint_threshold": 0.7,
+          "sam_mask_hint_use_negative": "False",
+          "drop_size": 10,
+          "wildcard": "",
+          "cycle": 1
+        },
+        "_meta": {
+          "title": "Sửa mặt Z-Image (toggle face)"
+        }
       }
-    }
+    },
+    "toggles": [
+      {
+        "id": "hires",
+        "label": "Hires ×1.2",
+        "default": true,
+        "hint": "Phóng latent ×1.2 rồi vẽ lại 8 bước (denoise 0.65): nét hơn, chậm gần gấp đôi",
+        "off": {
+          "rewire": {
+            "214.image": [
+              "209",
+              0
+            ]
+          },
+          "remove": [
+            "211",
+            "212",
+            "213"
+          ]
+        }
+      },
+      {
+        "id": "face",
+        "label": "Sửa mặt",
+        "default": true,
+        "hint": "Tìm mặt rồi vẽ lại 2 bước (denoise 0.5), như FaceDetailer ở Tạo ảnh",
+        "off": {
+          "bypass": {
+            "214": "image"
+          },
+          "remove": [
+            "215"
+          ]
+        }
+      }
+    ]
   }
 }

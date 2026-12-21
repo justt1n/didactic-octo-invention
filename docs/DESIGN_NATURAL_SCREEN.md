@@ -83,6 +83,16 @@ Half of today's guard is the negative block; at CFG 1 it does nothing. On this s
 many more steps. If phase 0 shows Turbo drifts unsafely without a negative, ship Base on this screen (slower,
 negative block restored) or offer both with Base as the default.
 
+## Reference workflow (added to phase 1)
+
+Settings taken from a community Z-Image-Turbo text-to-image workflow (Civitai model 2199345, "t2i V2", 2026-01-19); its
+sample prompts were not used. Kept: euler / simple, 8 steps, CFG 1, shift 3; **Hires ×1.2** (latent bislerp ×1.2, then
+8 steps at denoise 0.65, which its notes call the floor before blur) and **Sửa mặt** (FaceDetailer, guide 512, 2 steps,
+denoise 0.5, crop factor 4, feather 7), both toggles in `natural.toggles`, on by default. Changed: the face detector is
+the app's `face_yolov8m.pt` instead of `face_yolov9c.pt`, and the face fix reads the main sentence instead of a second
+prompt. Left out: its LoRA (via LoRA Manager), 4x-UltraSharp (Phóng to covers upscaling), and its helper nodes (rgthree,
+Easy-Use GPU cleanup, sound).
+
 ## Phase 2 (after phase 1 is used for a while)
 
 - **Character:** a "Nhân vật" chip that inserts a saved character's description as a sentence prefix. Seeds do not

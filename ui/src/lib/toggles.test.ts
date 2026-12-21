@@ -93,8 +93,12 @@ test.each([...MODES, { name: 'vary outside image', params: { ...VARY, outside: t
   },
 )
 
-test('Mô tả tự nhiên (Z-Image) graph: no dangling link, no SDXL node', () => {
-  const g = buildPrompt(cfg, { ...naturalDefaults(cfg), prompt: 'A woman on a cliff' })
-  expect(danglingLinks(g)).toEqual([])
-  expect(Object.values(g).some((n) => n.class_type === 'CheckpointLoaderSimple')).toBe(false)
+test('Mô tả tự nhiên (Z-Image) graph: every toggle combination leaves no dangling link, no SDXL node', () => {
+  const ts = cfg.natural!.toggles ?? []
+  for (let mask = 0; mask < 2 ** ts.length; mask++) {
+    const on = Object.fromEntries(ts.map((t, i) => [`toggle.${t.id}`, !!(mask & (1 << i))]))
+    const g = buildPrompt(cfg, { ...naturalDefaults(cfg), ...on, prompt: 'A woman on a cliff' })
+    expect(danglingLinks(g), JSON.stringify(on)).toEqual([])
+    expect(Object.values(g).some((n) => n.class_type === 'CheckpointLoaderSimple')).toBe(false)
+  }
 })
