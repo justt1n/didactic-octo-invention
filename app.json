@@ -461,7 +461,8 @@
         "7.steps",
         "85.steps"
       ],
-      "info": "Số bước khử nhiễu ở lượt vẽ chính. Nhiều bước hơn thì chi tiết hơn nhưng chậm hơn; quá ~40 thường không đẹp thêm. Khi bật Tăng tốc, app tự dùng 8 bước."
+      "info": "Số bước khử nhiễu ở lượt vẽ chính. Nhiều bước hơn thì chi tiết hơn nhưng chậm hơn; quá ~40 thường không đẹp thêm. Khi bật Tăng tốc, app tự dùng 8 bước.",
+      "hint": "Nhớ riêng cho từng model; chỉ áp khi tắt Tăng tốc"
     },
     {
       "id": "cfg",
@@ -478,7 +479,8 @@
         "12.cfg",
         "85.cfg"
       ],
-      "info": "Mức model bám theo prompt. Thấp (2–4): tự nhiên, mềm nhưng dễ lệch mô tả. Cao (6–8): đúng mô tả hơn nhưng gắt, cháy màu. Với Tăng tốc nên giữ 4–5."
+      "info": "Mức model bám theo prompt. Thấp (2–4): tự nhiên, mềm nhưng dễ lệch mô tả. Cao (6–8): đúng mô tả hơn nhưng gắt, cháy màu. Với Tăng tốc nên giữ 4–5.",
+      "hint": "Nhớ riêng cho từng model"
     },
     {
       "id": "hires_scale",

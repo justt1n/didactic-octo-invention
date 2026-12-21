@@ -16,6 +16,7 @@ import {
   inRunOrder,
   withDefaults,
   withTags,
+  withModelPrefs,
   stateFromRecord,
   type AppConfig,
   type Graph,
@@ -158,6 +159,21 @@ test('stored form follows new app.json defaults only where the user never edited
   // forms saved before the snapshot existed: advanced textareas reset, the rest kept
   const legacy = mergeStoredForm(cfg, { negative: 'OLD NEG', scene: 'MY SCENE', level: 60 }, null)
   expect([legacy.negative, legacy.scene, legacy.level]).toEqual([d.negative, 'MY SCENE', 60])
+})
+
+test('steps and CFG are remembered per model', () => {
+  const a = { ...defaults(cfg), model: 'A.safetensors', steps: 30, cfg: 5 }
+  // tune A, then switch to B (never tuned): values carry over, A's are filed
+  let [v, prefs] = withModelPrefs(a, { ...a, cfg: 3 }, {})
+  ;[v, prefs] = withModelPrefs(v, { ...v, model: 'B.safetensors' }, prefs)
+  expect([v.steps, v.cfg, prefs['A.safetensors']]).toEqual([30, 3, { steps: 30, cfg: 3 }])
+  ;[v, prefs] = withModelPrefs(v, { ...v, steps: 16, cfg: 2.5 }, prefs)
+  // back to A brings back A's, B's are kept for later
+  ;[v, prefs] = withModelPrefs(v, { ...v, model: 'A.safetensors' }, prefs)
+  expect([v.steps, v.cfg, prefs['B.safetensors']]).toEqual([30, 3, { steps: 16, cfg: 2.5 }])
+  // reusing an image (model + values together) keeps the image's values
+  ;[v] = withModelPrefs(v, { ...v, model: 'B.safetensors', steps: 40, cfg: 6 }, prefs)
+  expect([v.steps, v.cfg]).toEqual([40, 6])
 })
 
 test('aspect follows the size option', () => {

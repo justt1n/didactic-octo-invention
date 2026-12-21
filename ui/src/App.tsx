@@ -73,6 +73,8 @@ import {
   compose,
   defaults,
   mergeStoredForm,
+  withModelPrefs,
+  type ModelPrefs,
   outsideParams,
   reuseForm,
   withDefaults,
@@ -132,6 +134,8 @@ function readUi(): Ui {
 // defaults the stored form was saved against: a field still equal to its old default was never
 // edited, so it follows app.json changes instead of pinning a stale value (e.g. the reveal tiers)
 const DEFAULTS_KEY = 'xianxia.form.defaults'
+// steps and CFG last used with each checkpoint (lib/graph.ts withModelPrefs); mirrored to userdata like every xianxia.* key
+const MODEL_PREFS_KEY = 'xianxia.model.prefs'
 
 function restoreForm(cfg: AppConfig): Values {
   const fresh = defaults(cfg)
@@ -410,8 +414,15 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
   // an updater applies to the form as it is then, not as it was before an await (typing meanwhile is kept)
   const setValues: SetValues = (v) =>
     setValuesRaw((prev) => {
-      const next = typeof v === 'function' ? v(prev) : v
+      let prefs: ModelPrefs = {}
       try {
+        prefs = JSON.parse(localStorage.getItem(MODEL_PREFS_KEY) ?? '{}')
+      } catch {
+        /* unreadable: start over */
+      }
+      const [next, nextPrefs] = withModelPrefs(prev, typeof v === 'function' ? v(prev) : v, prefs)
+      try {
+        if (nextPrefs !== prefs) localStorage.setItem(MODEL_PREFS_KEY, JSON.stringify(nextPrefs))
         localStorage.setItem(FORM_KEY, JSON.stringify(next))
       } catch {
         /* private mode: form just won't be remembered */

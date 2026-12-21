@@ -341,6 +341,26 @@ export function mergeStoredForm(cfg: AppConfig, stored: Values, prevDefaults: Va
   return { ...defaults(cfg), ...kept }
 }
 
+/** Steps and CFG last used with each checkpoint file: `{ "<model file>": { steps, cfg } }`. */
+export type ModelPrefs = Record<string, Values>
+const MODEL_PREF_KEYS = ['steps', 'cfg']
+const prefsOf = (v: Values) => Object.fromEntries(MODEL_PREF_KEYS.filter((k) => k in v).map((k) => [k, v[k]]))
+
+/**
+ * Per-model steps and CFG across a form change. Switching model files the old model's values and brings back the new
+ * one's (kept as they are for a model never tuned); changing steps or CFG records them for the current model. A change
+ * that sets the model and the values together (reusing an image's params) is taken as is.
+ */
+export function withModelPrefs(prev: Values, next: Values, prefs: ModelPrefs): [Values, ModelPrefs] {
+  const touched = MODEL_PREF_KEYS.some((k) => next[k] !== prev[k])
+  const model = String(next.model ?? '')
+  if (next.model !== prev.model) {
+    const filed = prev.model ? { ...prefs, [String(prev.model)]: prefsOf(prev) } : prefs
+    return [touched ? next : { ...next, ...prefs[model] }, filed]
+  }
+  return touched && model ? [next, { ...prefs, [model]: prefsOf(next) }] : [next, prefs]
+}
+
 /** Negative suffix the random tab adds for a candid gaze (lib/random.ts NO_EYE_CONTACT). */
 const NO_EYE_CONTACT = /,\s*looking at viewer, eye contact\s*$/
 
