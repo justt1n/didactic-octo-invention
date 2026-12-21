@@ -931,7 +931,7 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
   const finishFavorites = () => finishMany(favDrafts.map((j) => [j.params, j.images[0]]))
   const dismiss = (job: Job) => setJobs((js) => js.filter((j) => j.id !== job.id))
   // "Dùng lại" lands on the page that makes this kind of image, with the form it will really send
-  /** a prompt pasted from Civitai / A1111 / Forge: into Anima, Z-Image or Tạo ảnh by the model it names. false: nothing usable */
+  /** a prompt pasted from Civitai / A1111 / Forge, into the Tạo ảnh form. false: nothing usable */
   const importPrompt = async (text: string) => {
     const w = parseWebPrompt(text)
     if (!w.prompt) return (toast.error('Không thấy prompt trong đoạn dán'), false)
@@ -939,14 +939,11 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
       listModels(folder)
         .then((ms) => ms.map((m) => m.name))
         .catch(() => [] as string[])
-    const [checkpoints, diffusion_models, loras] = await Promise.all([names('checkpoints'), names('diffusion_models'), names('loras')])
-    const r = importWebPrompt(cfg, w, { checkpoints, diffusion_models, loras })
-    if (r.view === 'studio') {
-      setValues({ ...values, ...r.values })
-      setUi({ view: 'studio' })
-    } else setUi({ view: 'natural', engine: r.view, [r.view]: { ...naturalDefaults(cfg, r.view), ...ui[r.view], ...r.values } })
-    const where = r.view === 'studio' ? 'Tạo ảnh (prompt sửa tay)' : `Mô tả tự nhiên · ${cfg[r.view]?.label ?? r.view}`
-    toast.success(`Đã nạp prompt vào ${where}`, { description: r.notes.join('\n') || undefined, duration: r.notes.length ? 12000 : 4000 })
+    const [checkpoints, loras] = await Promise.all([names('checkpoints'), names('loras')])
+    const r = importWebPrompt(cfg, w, { checkpoints, loras })
+    setValues({ ...values, ...r.values })
+    setUi({ view: 'studio' })
+    toast.success('Đã nạp prompt vào Tạo ảnh (Prompt tổng, sửa tay)', { description: r.notes.join('\n') || undefined, duration: r.notes.length ? 12000 : 4000 })
     return true
   }
   const reuse = (p: Values) => {

@@ -25,8 +25,8 @@ export function WebPromptButton({ onImport }: { onImport: (text: string) => Prom
         <DialogContent className="sm:max-w-2xl">
           <DialogTitle>Dán prompt từ web</DialogTitle>
           <DialogDescription>
-            Chép nguyên khối "generation data" từ Civitai, A1111 hay Forge: prompt, dòng Negative prompt và dòng Steps, Sampler, Seed… Model SDXL nạp vào Tạo
-            ảnh (prompt đưa vào ô sửa tay); model Anima hay Z-Image nạp vào Mô tả tự nhiên. Xem lại rồi mới bấm Tạo ảnh.
+            Chép nguyên khối "generation data" từ Civitai, A1111 hay Forge: prompt, dòng Negative prompt và dòng Steps, Sampler, Seed… Prompt vào ô sửa tay ở
+            Prompt tổng, các thông số điền vào form Tạo ảnh. Xem lại rồi mới bấm Tạo ảnh.
           </DialogDescription>
           <Textarea
             className="min-h-48 font-mono text-xs"

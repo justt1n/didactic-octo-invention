@@ -1,4 +1,4 @@
-import type { AppConfig, Engine, Field, Lora, Values } from './graph'
+import type { AppConfig, Lora, Values } from './graph'
 
 /** What a prompt copied from Civitai / A1111 / Forge holds. */
 export type WebPrompt = { prompt: string; negative: string; params: Record<string, string>; loras: Lora[] }
@@ -56,8 +56,8 @@ const SCHEDULERS: Record<string, string> = {
 }
 
 /** Model files on this machine, per folder (names as the server lists them). */
-export type ModelFiles = { checkpoints: string[]; diffusion_models: string[]; loras: string[] }
-export type Imported = { view: 'studio' | Engine; values: Values; notes: string[] }
+export type ModelFiles = { checkpoints: string[]; loras: string[] }
+export type Imported = { values: Values; notes: string[] }
 
 const stem = (f: string) =>
   (f.split('/').pop() ?? f)
@@ -71,22 +71,14 @@ const findFile = (files: string[], name: string) => {
 }
 
 /**
- * The form a web prompt fills: Anima when it was made with the Qwen3 0.6B encoder, Z-Image with Qwen3 4B, else SDXL
- * in Tạo ảnh with the prompt written by hand (Prompt tổng). Only what the target form has is set; the rest goes to
- * `notes`, shown to the user.
+ * The Tạo ảnh form a web prompt fills: the prompt as written by hand (Prompt tổng), negative, sampling, frame, hires and
+ * the model/LoRA files when they are on this machine. Whatever can't be applied goes to `notes`, shown to the user.
  */
 export function importWebPrompt(cfg: AppConfig, w: WebPrompt, files: ModelFiles): Imported {
   const p = w.params
   const notes: string[] = []
-  const sig = `${Object.entries(p)
-    .filter(([k]) => /^Module \d|^Model$|^VAE$|^Text encoder/i.test(k))
-    .map(([, v]) => v)
-    .join(' ')}`.toLowerCase()
-  const view: Imported['view'] =
-    /qwen_3_06b|qwen3.?0\.6b|anima/.test(sig) && cfg.anima ? 'anima' : /qwen_3_4b|qwen3.?4b|z.?image/.test(sig) && cfg.natural ? 'natural' : 'studio'
-  const fields: Field[] = view === 'studio' ? cfg.fields : (cfg[view]?.fields ?? [])
-  const field = (id: string) => fields.find((f) => f.id === id)
-  const v: Values = {}
+  const field = (id: string) => cfg.fields.find((f) => f.id === id)
+  const v: Values = { prompt_override: w.prompt, negative: w.negative, variation: 0 } // the base pass seed is seed + variation
   const num = (id: string, key: string) => {
     const n = Number(p[key])
     if (p[key] !== undefined && Number.isFinite(n) && field(id)) v[id] = n
@@ -100,7 +92,6 @@ export function importWebPrompt(cfg: AppConfig, w: WebPrompt, files: ModelFiles)
   num('steps', 'Steps')
   num('cfg', 'CFG scale')
   num('seed', 'Seed')
-  if (view === 'studio') v.variation = 0 // the base pass seed is seed + variation
   const [, base, sched] = /^(.*?)(?:\s+(karras|exponential|sgm uniform))?$/i.exec((p.Sampler ?? '').trim()) ?? []
   pick('sampler', SAMPLERS[(base ?? '').toLowerCase()], p.Sampler ?? '')
   const schedName = (p['Schedule type'] ?? sched ?? '').toLowerCase()
@@ -119,10 +110,16 @@ export function importWebPrompt(cfg: AppConfig, w: WebPrompt, files: ModelFiles)
     if (!best.label.includes(`${W}×${H}`)) notes.push(`Khung ${W}×${H} → ${best.label}`)
   }
 
-  // model and LoRAs: only files that are on this machine
+  // model and LoRAs: only SDXL files that are on this machine
+  const modules = Object.entries(p)
+    .filter(([k]) => /^Module \d/.test(k))
+    .map(([, x]) => x)
+    .join(' ')
+  const other = /qwen_3_06b|anima/i.test(modules) ? 'Anima' : /qwen_3_4b|z.?image/i.test(`${modules} ${p.Model ?? ''}`) ? 'Z-Image' : ''
   if (p.Model) {
-    const f = findFile(view === 'studio' ? files.checkpoints : files.diffusion_models, p.Model)
-    if (f && field('model')) v.model = f
+    const f = other ? undefined : findFile(files.checkpoints, p.Model)
+    if (f) v.model = f
+    else if (other) notes.push(`Prompt này làm cho model ${other} "${p.Model}"; Tạo ảnh vẽ bằng model SDXL đang chọn nên ảnh sẽ khác bản gốc`)
     else notes.push(`Chưa có model "${p.Model}" trên máy, đang dùng model hiện tại`)
   }
   const loras = w.loras.flatMap((l) => {
@@ -130,26 +127,17 @@ export function importWebPrompt(cfg: AppConfig, w: WebPrompt, files: ModelFiles)
     if (!f) notes.push(`Chưa có LoRA "${l.name}"`)
     return f ? [{ name: f, strength: l.strength }] : []
   })
-  if (loras.length && field('loras')) v.loras = JSON.stringify(loras)
+  if (loras.length) v.loras = JSON.stringify(loras)
 
   const hires = p['Hires upscale'] !== undefined || p['Hires steps'] !== undefined
   v['toggle.hires'] = hires
-  if (view === 'studio') {
-    v.prompt_override = w.prompt
-    v.negative = w.negative
-    v['toggle.turbo'] = false // the steps and CFG are for full sampling
-    v['toggle.draft'] = false
-    v['toggle.face'] = Object.keys(p).some((k) => k.startsWith('ADetailer'))
-    if (hires) {
-      num('hires_scale', 'Hires upscale')
-      num('hires_steps', 'Hires steps')
-      num('hires_denoise', 'Denoising strength')
-    }
-  } else {
-    v.prompt = w.prompt
-    if (field('negative')) v.negative = w.negative
-    else if (w.negative) notes.push('Z-Image không dùng negative prompt, đã bỏ qua')
-    if (p['CFG scale'] && !field('cfg')) notes.push('Z-Image chạy CFG 1, bỏ qua CFG')
+  v['toggle.turbo'] = false // the steps and CFG are for full sampling
+  v['toggle.draft'] = false
+  v['toggle.face'] = Object.keys(p).some((k) => k.startsWith('ADetailer'))
+  if (hires) {
+    num('hires_scale', 'Hires upscale')
+    num('hires_steps', 'Hires steps')
+    num('hires_denoise', 'Denoising strength')
   }
-  return { view, values: v, notes }
+  return { values: v, notes }
 }

@@ -9,28 +9,31 @@ const ANIMA = `masterpiece, best quality, very aesthetic, score_7, newest, safe,
 Negative prompt: worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, lowres, censor
 Steps: 26, CFG scale: 4.5, Sampler: Euler a, Seed: 2417955768, RNG: CPU, Model: Lumen-Real_v1, Shift: 3, width: 1024, height: 1024, Version: neo-2.31, Module 1: qwen_image_vae, Module 2: qwen_3_06b_base, Model hash: 0e518696eb, Hires Shift: 3, Hires steps: 20, Hires upscale: 1.5, Schedule type: Normal, Hires Module 1: Use same choices, Hires upscaler: RealESRGAN_x4plus_anime_6B, Hires CFG Scale: 4.5, Denoising strength: 0.4, Diffusion in Low Bits: float8-e4m3fn (fp16 LoRA)`
 
-const none = { checkpoints: [], diffusion_models: [], loras: [] }
+const none = { checkpoints: [], loras: [] }
 
-test('a Forge Neo Anima prompt fills the Anima form', () => {
+test('a Forge Neo Anima prompt fills Tạo ảnh too, with a note that the model differs', () => {
   const w = parseWebPrompt(ANIMA)
   expect(w.prompt.startsWith('masterpiece, best quality')).toBe(true)
   expect(w.prompt.endsWith('looking at viewer')).toBe(true)
   expect(w.negative).toBe('worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, lowres, censor')
   expect(w.params['Diffusion in Low Bits']).toBe('float8-e4m3fn (fp16 LoRA)')
-  const r = importWebPrompt(cfg, w, { ...none, diffusion_models: ['lumen_real_v1.safetensors'] })
-  expect(r.view).toBe('anima')
+  const r = importWebPrompt(cfg, w, none)
   expect(r.values).toMatchObject({
+    prompt_override: w.prompt,
+    negative: w.negative,
     steps: 26,
     cfg: 4.5,
     seed: 2417955768,
     sampler: 'euler_ancestral',
+    scheduler: 'normal',
     size: 'square',
-    model: 'lumen_real_v1.safetensors',
     'toggle.hires': true,
+    hires_scale: 1.5,
+    hires_steps: 20,
+    hires_denoise: 0.4,
   })
-  expect(r.values.negative).toBe(w.negative)
-  expect(r.notes).toEqual([])
-  expect(importWebPrompt(cfg, w, none).notes).toEqual(['Chưa có model "Lumen-Real_v1" trên máy, đang dùng model hiện tại'])
+  expect(r.values.model).toBeUndefined()
+  expect(r.notes).toEqual(['Prompt này làm cho model Anima "Lumen-Real_v1"; Tạo ảnh vẽ bằng model SDXL đang chọn nên ảnh sẽ khác bản gốc'])
 })
 
 test('an A1111 SDXL prompt goes to Tạo ảnh as a hand-written prompt, LoRA tags taken out', () => {
@@ -40,7 +43,6 @@ Steps: 30, Sampler: DPM++ 2M Karras, CFG scale: 6, Seed: 5, Size: 832x1216, Mode
   expect(w.prompt).toBe('1girl, hanfu, lake')
   expect(w.params['Lora hashes']).toBe('xianxia_style: 1a2b, other: 3c')
   const r = importWebPrompt(cfg, w, { ...none, checkpoints: ['SemiRealMMv5.safetensors'] })
-  expect(r.view).toBe('studio')
   expect(r.values).toMatchObject({
     prompt_override: '1girl, hanfu, lake',
     negative: 'lowres',
