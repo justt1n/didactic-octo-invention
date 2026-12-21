@@ -333,7 +333,7 @@ export function StudioComposer({ cfg, values, setValues, onGenerate, chars, onMa
             variant="ghost"
             size="icon"
             className="size-8"
-            title="Làm mới: xoá prompt nhân vật, bộ đồ, cảnh; negative về mặc định. Giữ model, seed, khung ảnh"
+            title="Làm mới: xoá prompt nhân vật, bộ đồ, cảnh; tắt tag độ hở; negative về mặc định. Giữ model, seed, khung ảnh"
             aria-label="Làm mới prompt"
             onClick={() => {
               const prev = values

@@ -336,7 +336,7 @@ export function outsideParams(cfg: AppConfig): Values {
 
 /**
  * Tạo ảnh's reset: no saved character or outfit, no builder picks, free text or always-on base, no hand-written
- * prompt, the default negative. Model, sampler, toggles, size and seeds stay.
+ * prompt, no reveal tags, the default negative. Model, sampler, the other toggles, size and seeds stay.
  */
 export function blankForm(cfg: AppConfig, values: Values): Values {
   let v: Values = {
@@ -348,6 +348,7 @@ export function blankForm(cfg: AppConfig, values: Values): Values {
     prompt_override: '',
     face_override: '',
     negative: defaults(cfg).negative,
+    'toggle.reveal': false,
   }
   for (const b of Object.keys(cfg.builders)) v = applyBuilder(cfg.builders, b, v, { [NO_BASE]: '1' })
   return v

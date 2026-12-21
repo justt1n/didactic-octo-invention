@@ -20,6 +20,7 @@ import {
   type Graph,
 } from './graph'
 import { revealOf } from './reveal'
+import { promptsOf } from './prompt'
 
 const cfg: AppConfig = JSON.parse(readFileSync(new URL('../../../app.json', import.meta.url), 'utf8'))
 
@@ -331,4 +332,9 @@ test('blankForm empties every prompt and puts the default negative back, keeping
   const picked = applyBuilder(cfg.builders, 'character', v, { ...builderState(cfg.builders, 'character', v), extra: 'red eyes' })
   expect(picked.character).toBe('red eyes')
   expect(v).toMatchObject({ characterName: '', outfitName: '', prompt_override: '', negative: d.negative, seed: 7, variation: 3, model: d.model })
+  // no reveal tags in the prompt sent
+  const pos = promptsOf(buildPrompt(cfg, v))
+    .positive.map((u) => u.text)
+    .join(' | ')
+  expect(pos).not.toMatch(/bare shoulders|collarbone/)
 })
