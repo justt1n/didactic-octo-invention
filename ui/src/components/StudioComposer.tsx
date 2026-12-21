@@ -1,0 +1,687 @@
+import {
+  Bookmark,
+  Clapperboard,
+  Cpu,
+  Download,
+  Flame,
+  Frame,
+  Gauge,
+  Image as ImageIcon,
+  Images,
+  Layers,
+  Save,
+  Shirt,
+  ScrollText,
+  SlidersHorizontal,
+  Sparkles,
+  Trash2,
+  Upload,
+  UserRound,
+  UsersRound,
+  X,
+} from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
+import { Textarea } from '@/components/ui/textarea'
+import { BuilderPanel } from '@/components/BuilderPanel'
+import { Chip, Composer, LevelPicker, MenuLabel, Option, RunButton, Tile, TileGrid } from '@/components/Controls'
+import { FieldRenderer, randomVariation } from '@/components/FieldRenderer'
+import { ModelPanel } from '@/components/ModelPanel'
+import { handWritten, PromptPanel } from '@/components/PromptPanel'
+import { loadPresets, loadScenes, savePresets, saveScenes, thumbUrl, uploadToInput, viewInputUrl, type Character, type Scene } from '@/lib/comfy'
+import {
+  applyBuilder,
+  builderState,
+  catalogState,
+  lorasOf,
+  stateFromRecord,
+  toggleOn,
+  withCharacter,
+  withExtra,
+  type AppConfig,
+  type BuilderState,
+  type Graph,
+  type Values,
+} from '@/lib/graph'
+import { randomState } from '@/lib/random'
+import { levelLabel } from '@/lib/reveal'
+
+// presets used to live in this browser's localStorage; moved once to user/default/ on first load
+const LEGACY_PRESET_KEY = 'xianxia.presets'
+const COUNTS = [1, 2, 4, 8]
+/** this browser: open the prompt review before every Tạo ảnh ('0' = straight to the queue) */
+const ASK_KEY = 'xianxia.reviewPrompt'
+
+type Props = {
+  cfg: AppConfig
+  values: Values
+  setValues: (v: Values) => void
+  onGenerate: (jobs: Values[]) => void
+  chars: Character[]
+  /** open the Nhân vật page */
+  onManage: () => void
+  /** latest finished image of the scene in the form, saved as its thumbnail */
+  sceneFile?: string
+  /** save a reveal tier's tags (Độ hở menu) */
+  editTier: (i: number, tags: string) => Promise<void>
+  /** the graph a form would be sent as (saved character applied, step forced) */
+  graphOf: (v: Values) => Graph
+}
+
+/** A folded builder row's summary: labels of its picks, then its free text unless that is shown elsewhere. */
+const pickedLabels = (cfg: AppConfig, b: string, values: Values, extra = true) => {
+  const st = builderState(cfg.builders, b, values)
+  const labels = (cfg.builders[b]?.attrs ?? []).flatMap((a) =>
+    (st[a.id] ?? '')
+      .split(',')
+      .filter(Boolean)
+      .map((id) => a.options.find((o) => o.id === id)?.label),
+  )
+  return [...labels, extra && st.extra?.trim()].filter(Boolean).join(' · ')
+}
+
+/** Tạo ảnh: one description box, a row of quick choices, and the rest as square tiles right under it. */
+export function StudioComposer({ cfg, values, setValues, onGenerate, chars, onManage, sceneFile, editTier, graphOf }: Props) {
+  const [count, setCount] = useState(1)
+  const [locked, setLocked] = useState(false)
+  // the one settings tile whose panel is open
+  const [tile, setTile] = useState<string | null>(null)
+  const [review, setReview] = useState(false)
+  const [askFirst, setAskFirstRaw] = useState(() => localStorage.getItem(ASK_KEY) !== '0')
+  const setAskFirst = (on: boolean) => (setAskFirstRaw(on), localStorage.setItem(ASK_KEY, on ? '1' : '0'))
+  // opened from a chip menu: open the tile and bring it into view
+  const showTile = (id: string) => {
+    setTile(id)
+    requestAnimationFrame(() => document.getElementById(`tile-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
+  const set = (id: string, v: string | number | boolean) => setValues({ ...values, [id]: v })
+  const sceneB = Object.keys(cfg.builders).find((id) => cfg.builders[id].target === 'scene')
+
+  // ---- quick choices
+  const char = chars.find((c) => c.name === values.characterName)
+  const catalog = cfg.builders.outfit?.catalog ?? []
+  const wear = (name: string, level: number | undefined, st: BuilderState) =>
+    // wearing an outfit also sets its own reveal level
+    setValues(applyBuilder(cfg.builders, 'outfit', { ...values, outfitName: name, level: level ?? values.level }, st))
+  // free text typed in the menu: no picks, no saved name, only the builder's extra text
+  const outfitSt = builderState(cfg.builders, 'outfit', values)
+  const freeOutfit = !values.outfitName && Object.keys(outfitSt).every((k) => k === 'extra')
+  const randomOutfit = !!values.randomOutfit
+  const size = cfg.fields.find((f) => f.id === 'size')
+  const girls = cfg.fields.find((f) => f.id === 'girls')
+  const sizeLabel = size?.options?.find((o) => o.value === values.size)?.label.split(' ')[0] ?? 'Khung'
+  const mode = cfg.modes.find((m) => Object.entries(m.toggles).every(([t, on]) => values[`toggle.${t}`] === on))
+
+  // ---- generate: N images, each its own layout unless the layout is locked
+  const generate = (levels?: number[]) => {
+    const start = Number(values.variation)
+    const batch: Values[] = levels
+      ? levels.map((level) => ({ ...values, level }))
+      : Array.from({ length: count }, (_, i) => ({
+          ...values,
+          variation: locked ? start + i : randomVariation(),
+        }))
+    if (!batch.length) return toast.error('Danh sách mức trống (nhập số từ 1, cách nhau bởi dấu phẩy)')
+    if (!locked) setValues(batch[batch.length - 1])
+    // unticked "Chọn bộ đồ": a new random outfit per image (a level sweep keeps one, so only the reveal changes);
+    // saved as a picked outfit, so Dùng lại brings back that exact outfit
+    const one = randomState(cfg, 'outfit')
+    const dress = (v: Values) => applyBuilder(cfg.builders, 'outfit', { ...v, outfitName: '', randomOutfit: false }, levels ? one : randomState(cfg, 'outfit'))
+    onGenerate(randomOutfit ? batch.map(dress) : batch)
+  }
+
+  const runLabel = count > 1 ? `Tạo ${count} ảnh` : 'Tạo ảnh'
+  const run = () => (setReview(false), generate())
+
+  return (
+    <>
+      <Composer
+        value={sceneB ? (builderState(cfg.builders, sceneB, values).extra ?? '') : String(values.scene)}
+        onChange={(t) => setValues(sceneB ? withExtra(cfg, sceneB, values, t) : { ...values, scene: t })}
+        placeholder="Mô tả cảnh, tư thế, ánh sáng bằng tiếng Anh. Vd: sitting on a rock by a waterfall, looking back over shoulder, moonlight"
+      >
+        <Chip
+          title="Nhân vật"
+          icon={
+            char?.portrait ? <img src={viewInputUrl(char.portrait)} alt="" className="-ml-1.5 size-6 rounded-full object-cover object-top" /> : <UserRound />
+          }
+          label={char?.name ?? 'Tự mô tả'}
+        >
+          {(close) => (
+            <>
+              {chars.map((c) => (
+                <Option
+                  key={c.name}
+                  on={c.name === char?.name}
+                  hint={`${c.outfits.length} bộ`}
+                  onClick={() => (setValues(withCharacter(cfg, values, c)), close())}
+                >
+                  {c.portrait ? (
+                    <img src={viewInputUrl(c.portrait)} alt="" className="size-7 rounded object-cover object-top" />
+                  ) : (
+                    <UserRound className="size-7 p-1" />
+                  )}
+                  <span className="truncate">{c.name}</span>
+                </Option>
+              ))}
+              <Option on={!char} onClick={() => (setValues({ ...values, characterName: '', portrait: '' }), close())}>
+                <span className="text-muted-foreground">Không dùng nhân vật đã lưu</span>
+              </Option>
+              <div className="mt-1 border-t pt-1">
+                <Option onClick={() => (close(), onManage())}>Tạo / quản lý nhân vật…</Option>
+              </div>
+            </>
+          )}
+        </Chip>
+
+        <label className="text-muted-foreground flex h-8 cursor-pointer items-center gap-1.5 text-sm" title="Bỏ chọn: mỗi ảnh một bộ đồ ngẫu nhiên">
+          <input type="checkbox" className="accent-primary size-4" checked={!randomOutfit} onChange={(e) => set('randomOutfit', !e.target.checked)} />
+          {randomOutfit ? 'Bộ đồ ngẫu nhiên' : 'Chọn bộ đồ'}
+        </label>
+        {!randomOutfit && (
+          <Chip title="Bộ đồ" icon={<Shirt />} label={String(values.outfitName || (freeOutfit && outfitSt.extra ? 'Tự nhập' : 'Bộ đồ tự mô tả'))} wide>
+            {(close) => (
+              <>
+                <MenuLabel>Nhập tự do</MenuLabel>
+                <div className="px-2 pb-1">
+                  <Textarea
+                    className="min-h-16 text-sm"
+                    value={freeOutfit ? (outfitSt.extra ?? '') : ''}
+                    onChange={(e) => setValues(applyBuilder(cfg.builders, 'outfit', { ...values, outfitName: '' }, { extra: e.target.value }))}
+                    placeholder={
+                      freeOutfit
+                        ? 'Tiếng Anh, vd: white hanfu, gold embroidery, red sash'
+                        : 'Gõ để thay bộ đang chọn. Tiếng Anh, vd: white hanfu, gold embroidery'
+                    }
+                    aria-label="Mô tả bộ đồ tự do"
+                  />
+                </div>
+                {char && char.outfits.length > 0 && <MenuLabel>Tủ đồ của {char.name}</MenuLabel>}
+                {char?.outfits.map((o) => (
+                  <Option
+                    key={o.name}
+                    on={values.outfitName === o.name}
+                    onClick={() => (wear(o.name, o.level, stateFromRecord(cfg.builders.outfit, o.attrs, o.prompt)), close())}
+                  >
+                    {o.thumb ? <img src={thumbUrl(o.thumb)} alt="" className="size-7 rounded object-cover object-top" /> : <Shirt className="size-7 p-1.5" />}
+                    <span className="truncate">{o.name}</span>
+                  </Option>
+                ))}
+                {catalog.length > 0 && <MenuLabel>Mẫu có sẵn</MenuLabel>}
+                {catalog.map((it) => (
+                  <Option key={it.name} on={values.outfitName === it.name} onClick={() => (wear(it.name, it.level, catalogState(it)), close())}>
+                    {it.name}
+                  </Option>
+                ))}
+                <div className="mt-1 border-t pt-1">
+                  <Option onClick={() => (close(), showTile('outfit'))}>Tự thiết kế chi tiết…</Option>
+                </div>
+              </>
+            )}
+          </Chip>
+        )}
+
+        <Chip title="Độ hở" icon={<Flame />} label={levelLabel(cfg, values)} wide>
+          {() => (
+            <div className="p-2">
+              <LevelPicker cfg={cfg} values={values} setValues={setValues} editTier={editTier} />
+            </div>
+          )}
+        </Chip>
+
+        {size?.options && (
+          <Chip title="Khung ảnh" icon={<Frame />} label={sizeLabel}>
+            {(close) =>
+              size.options!.map((o) => (
+                <Option key={o.value} on={values.size === o.value} onClick={() => (set('size', o.value), close())}>
+                  {o.label}
+                </Option>
+              ))
+            }
+          </Chip>
+        )}
+
+        {girls?.options && (
+          <Chip title="Số người" icon={<UsersRound />} label={girls.options.find((o) => o.value === String(values.girls ?? girls.default))?.label ?? '1 cô'}>
+            {(close) => (
+              <>
+                {girls.options!.map((o) => (
+                  <Option key={o.value} on={String(values.girls ?? girls.default) === o.value} onClick={() => (set('girls', o.value), close())}>
+                    {o.label}
+                  </Option>
+                ))}
+                <p className="text-muted-foreground max-w-56 px-2 pt-1 text-xs">{girls.hint}</p>
+              </>
+            )}
+          </Chip>
+        )}
+
+        <Chip title="Chất lượng" icon={<Gauge />} label={mode?.label ?? 'Tuỳ chỉnh'}>
+          {(close) =>
+            cfg.modes.map((m) => (
+              <Option
+                key={m.id}
+                on={mode?.id === m.id}
+                hint={m.hint}
+                onClick={() => (
+                  setValues({
+                    ...values,
+                    ...Object.fromEntries(Object.entries(m.toggles).map(([t, on]) => [`toggle.${t}`, on])),
+                  }),
+                  close()
+                )}
+              >
+                {m.label}
+              </Option>
+            ))
+          }
+        </Chip>
+
+        <Chip title="Số ảnh" icon={<Images />} label={`${count} ảnh`}>
+          {(close) => (
+            <>
+              {COUNTS.map((n) => (
+                <Option key={n} on={count === n} onClick={() => (setCount(n), close())}>
+                  {n} ảnh
+                </Option>
+              ))}
+              <p className="text-muted-foreground px-2 pt-1 text-xs">Mỗi ảnh một bố cục mới, cùng gương mặt.</p>
+            </>
+          )}
+        </Chip>
+
+        <div className="ml-auto flex items-center gap-2">
+          <RunButton label={runLabel} icon={<Sparkles />} onClick={() => (askFirst ? setReview(true) : generate())} />
+        </div>
+      </Composer>
+
+      <Dialog open={review} onOpenChange={setReview}>
+        <DialogContent
+          className="max-h-[90vh] overflow-y-auto sm:max-w-3xl"
+          onKeyDown={(e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !e.repeat) (e.preventDefault(), run())
+          }}
+        >
+          <DialogTitle>Prompt sẽ gửi đi</DialogTitle>
+          <DialogDescription>
+            {count > 1 ? `${count} ảnh, mỗi ảnh một bố cục, cùng prompt.` : 'Sửa ở đây là sửa luôn form.'}
+            {randomOutfit && ' Bộ đồ ngẫu nhiên: mỗi ảnh một bộ khác, phần trang phục dưới đây chỉ là ví dụ (trừ khi sửa tay).'}
+          </DialogDescription>
+          <PromptPanel values={values} setValues={setValues} graphOf={graphOf} />
+          <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+            <AskFirst on={askFirst} set={setAskFirst} />
+            <Button variant="ghost" className="ml-auto" onClick={() => setReview(false)}>
+              Huỷ
+            </Button>
+            <Button className="gap-2 font-semibold" onClick={run}>
+              <Sparkles /> {runLabel}
+              <span className="kbd hidden sm:inline">{/Mac/.test(navigator.platform) ? '⌘' : 'Ctrl'} ↵</span>
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <div className="mt-4">
+        <MoreOptions
+          cfg={cfg}
+          values={values}
+          setValues={setValues}
+          sceneB={sceneB}
+          hasChar={!!char}
+          locked={locked}
+          setLocked={setLocked}
+          sceneFile={sceneFile}
+          onSweep={generate}
+          tile={tile}
+          setTile={setTile}
+          graphOf={graphOf}
+          askFirst={askFirst}
+          setAskFirst={setAskFirst}
+        />
+      </div>
+    </>
+  )
+}
+
+/** Everything that is not needed every time. */
+function MoreOptions({
+  cfg,
+  values,
+  setValues,
+  sceneB,
+  hasChar,
+  locked,
+  setLocked,
+  sceneFile,
+  onSweep,
+  tile,
+  setTile,
+  graphOf,
+  askFirst,
+  setAskFirst,
+}: {
+  cfg: AppConfig
+  values: Values
+  setValues: (v: Values) => void
+  sceneB?: string
+  hasChar: boolean
+  locked: boolean
+  setLocked: (l: boolean) => void
+  sceneFile?: string
+  onSweep: (levels: number[]) => void
+  tile: string | null
+  setTile: (t: string | null) => void
+  graphOf: (v: Values) => Graph
+  askFirst: boolean
+  setAskFirst: (on: boolean) => void
+}) {
+  const fold = (id: string) => ({
+    id: `tile-${id}`,
+    open: tile === id,
+    onToggle: () => setTile(tile === id ? null : id),
+  })
+  const set = (id: string, v: string | number | boolean) => setValues({ ...values, [id]: v })
+
+  // ---- saved scenes
+  const [scenes, setScenes] = useState<Scene[]>([])
+  const [sceneName, setSceneName] = useState('')
+  useEffect(() => {
+    loadScenes()
+      .then(setScenes)
+      .catch((e) => toast.error((e as Error).message))
+  }, [])
+  const storeScenes = (next: Scene[], msg: string) =>
+    saveScenes(next)
+      .then(() => (setScenes(next), toast.success(msg)))
+      .catch((e) => toast.error((e as Error).message))
+  const saveScene = async () => {
+    const nm = sceneName.trim()
+    const old = scenes.find((x) => x.name === nm)
+    try {
+      // a copy in input/xianxia/: the sample image itself may be deleted from the library later
+      const thumb = sceneFile ? await uploadToInput(sceneFile, `thumb_${sceneFile}`) : old?.thumb
+      const sc: Scene = {
+        name: nm,
+        prompt: String(values.scene),
+        attrs: sceneB ? builderState(cfg.builders, sceneB, values) : undefined,
+        thumb,
+      }
+      storeScenes(old ? scenes.map((x) => (x.name === nm ? sc : x)) : [...scenes, sc], old ? `Đã cập nhật cảnh "${nm}"` : `Đã lưu cảnh "${nm}"`)
+    } catch (e) {
+      toast.error((e as Error).message)
+    }
+  }
+  const loadScene = (sc: Scene) => {
+    setValues(sceneB ? applyBuilder(cfg.builders, sceneB, values, stateFromRecord(cfg.builders[sceneB], sc.attrs, sc.prompt)) : { ...values, scene: sc.prompt })
+    setSceneName(sc.name)
+  }
+  const currentScene = scenes.find((x) => x.prompt === values.scene)
+
+  // ---- presets (whole form snapshots)
+  const [presets, setPresets] = useState<Record<string, Values>>({})
+  const [presetName, setPresetName] = useState('')
+  const importRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    loadPresets()
+      .then(async (p) => {
+        const legacy = JSON.parse(localStorage.getItem(LEGACY_PRESET_KEY) ?? '{}')
+        if (Object.keys(legacy).length) {
+          p = { ...legacy, ...p }
+          await savePresets(p)
+          localStorage.removeItem(LEGACY_PRESET_KEY)
+        }
+        setPresets(p)
+      })
+      .catch((e) => toast.error((e as Error).message))
+  }, [])
+  const updatePresets = (p: Record<string, Values>) => {
+    setPresets(p)
+    savePresets(p).catch((e) => toast.error((e as Error).message))
+  }
+  const exportPresets = () => {
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(
+      new Blob([JSON.stringify(presets, null, 2)], {
+        type: 'application/json',
+      }),
+    )
+    a.download = 'xianxia-presets.json'
+    a.click()
+  }
+  const importPresets = async (file: File) => {
+    try {
+      updatePresets({ ...presets, ...JSON.parse(await file.text()) })
+      toast.success('Đã nhập preset')
+    } catch {
+      toast.error('File preset không hợp lệ')
+    }
+  }
+
+  const [sweep, setSweep] = useState('10, 50, 100, 150')
+  const levels = sweep
+    .split(/[,\s]+/)
+    .map(Number)
+    .filter((n) => n >= 1)
+  const variation = cfg.fields.find((f) => f.id === 'variation')
+  const advanced = cfg.fields.filter((f) => f.group === 'advanced')
+
+  const on = cfg.toggles.filter((t) => !t.hidden && toggleOn(t, values)).map((t) => t.label.replace(/\s*\(.*\)$/, ''))
+  const loras = lorasOf(values).length
+  const outfitSummary = [String(values.outfitName || ''), pickedLabels(cfg, 'outfit', values)].filter(Boolean).join(' · ')
+
+  const sceneSummary = sceneB ? pickedLabels(cfg, sceneB, values, false) : ''
+  const charSummary = pickedLabels(cfg, 'character', values)
+  const modelSummary = [String(values.model || '').replace(/\.safetensors$/, ''), loras ? `${loras} LoRA` : ''].filter(Boolean).join(' · ')
+  const presetCount = Object.keys(presets).length
+
+  return (
+    <TileGrid>
+      {sceneB && (
+        <Tile {...fold('scene')} icon={<Clapperboard />} title="Gợi ý cảnh" summary={sceneSummary} active={!!sceneSummary}>
+          <p className="text-muted-foreground text-xs">Chọn thêm nếu muốn; được ghép cùng mô tả ở khung trên.</p>
+          <BuilderPanel cfg={cfg} b={sceneB} values={values} setValues={setValues} noExtra />
+        </Tile>
+      )}
+
+      <Tile {...fold('outfit')} icon={<Shirt />} title="Thiết kế bộ đồ" summary={outfitSummary} active={!!outfitSummary}>
+        <BuilderPanel cfg={cfg} b="outfit" values={values} setValues={setValues} extraPlaceholder="vd: butterfly hairpin, gradient skirt" />
+      </Tile>
+
+      {!hasChar && (
+        <Tile {...fold('character')} icon={<UserRound />} title="Mô tả nhân vật" summary={charSummary} active={!!charSummary}>
+          <BuilderPanel cfg={cfg} b="character" values={values} setValues={setValues} extraPlaceholder="vd: beauty mark under eye, lotus hair ornament" />
+        </Tile>
+      )}
+
+      <Tile
+        {...fold('post')}
+        icon={<SlidersHorizontal />}
+        title="Hậu kỳ & thông số"
+        summary={[...on, locked ? `khoá bố cục ${values.variation}` : ''].filter(Boolean).join(' · ') || 'Tắt hết'}
+      >
+        {variation && (
+          <FieldRenderer
+            cfg={cfg}
+            field={variation}
+            value={Number(values.variation)}
+            onChange={(v) => set('variation', v)}
+            seedLocked={locked}
+            onSeedLock={setLocked}
+          />
+        )}
+        {cfg.toggles
+          .filter((t) => !t.hidden)
+          .map((t) => (
+            <div key={t.id} className="flex items-center justify-between gap-4">
+              <div>
+                <Label htmlFor={`toggle.${t.id}`}>{t.label}</Label>
+                {t.hint && <p className="text-muted-foreground text-xs">{t.hint}</p>}
+              </div>
+              <Switch
+                id={`toggle.${t.id}`}
+                checked={toggleOn(t, values)}
+                disabled={!!t.requires && !values[t.requires]}
+                onCheckedChange={(on) => set(`toggle.${t.id}`, on)}
+              />
+            </div>
+          ))}
+        {advanced.map((f) => (
+          <FieldRenderer key={f.id} cfg={cfg} field={f} value={values[f.id] as string | number} onChange={(v) => set(f.id, v)} />
+        ))}
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() =>
+            setValues({
+              ...values,
+              ...Object.fromEntries(advanced.map((f) => [f.id, f.default])),
+            })
+          }
+        >
+          Khôi phục mặc định
+        </Button>
+      </Tile>
+
+      <Tile
+        {...fold('prompt')}
+        icon={<ScrollText />}
+        title="Prompt tổng"
+        summary={handWritten(values) ? 'Đang sửa tay' : 'Xem & sửa prompt gửi đi'}
+        active={handWritten(values)}
+      >
+        <PromptPanel values={values} setValues={setValues} graphOf={graphOf} />
+        <AskFirst on={askFirst} set={setAskFirst} />
+      </Tile>
+
+      {cfg.fields.some((f) => f.group === 'model') && (
+        <Tile {...fold('model')} icon={<Cpu />} title="Model & LoRA" summary={modelSummary} active={loras > 0}>
+          <ModelPanel cfg={cfg} values={values} setValues={setValues} />
+        </Tile>
+      )}
+
+      <Tile
+        {...fold('saved')}
+        icon={<Bookmark />}
+        title="Cảnh đã lưu"
+        summary={currentScene?.name ?? (scenes.length ? `${scenes.length} cảnh` : 'Chưa có')}
+        active={!!currentScene}
+      >
+        {scenes.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {scenes.map((sc) => (
+              <span
+                key={sc.name}
+                className={`inline-flex items-center rounded-full border text-sm ${currentScene?.name === sc.name ? 'border-primary bg-primary/10' : 'hover:border-foreground/30'}`}
+              >
+                <button
+                  className="flex items-center gap-1.5 rounded-full py-1 pl-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  title={sc.prompt}
+                  onClick={() => loadScene(sc)}
+                >
+                  {sc.thumb ? (
+                    <img src={thumbUrl(sc.thumb)} alt="" className="-ml-2 size-6 rounded-full object-cover" />
+                  ) : (
+                    <ImageIcon className="size-3.5 opacity-70" />
+                  )}{' '}
+                  {sc.name}
+                </button>
+                <button
+                  onClick={() =>
+                    confirm(`Xoá cảnh "${sc.name}"?`) &&
+                    storeScenes(
+                      scenes.filter((x) => x.name !== sc.name),
+                      `Đã xoá "${sc.name}"`,
+                    )
+                  }
+                  aria-label={`Xoá cảnh ${sc.name}`}
+                  className="text-muted-foreground hover:text-destructive rounded-full p-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <X className="size-3" />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+        <div className="flex gap-2">
+          <Input value={sceneName} onChange={(e) => setSceneName(e.target.value)} placeholder="Tên cảnh, vd: Lầu trăng tím" aria-label="Tên cảnh" />
+          <Button variant="secondary" disabled={!sceneName.trim()} onClick={saveScene} title="Lưu cảnh đang mô tả (kèm ảnh mẫu mới nhất)">
+            <Save /> Lưu
+          </Button>
+        </div>
+      </Tile>
+
+      <Tile {...fold('sweep')} icon={<Layers />} title="Quét độ hở" summary="Một ảnh mỗi mức, cùng bố cục">
+        <div className="flex gap-2">
+          <Input value={sweep} onChange={(e) => setSweep(e.target.value)} placeholder="10, 50, 100, 150" aria-label="Các mức độ hở" />
+          <Button variant="secondary" disabled={!levels.length} onClick={() => onSweep(levels)} title="Một ảnh cho mỗi mức, cùng bố cục">
+            Tạo {levels.length} ảnh
+          </Button>
+        </div>
+      </Tile>
+
+      <Tile {...fold('preset')} icon={<Save />} title="Preset" summary={presetCount ? `${presetCount} preset` : 'Chưa có'}>
+        <div className="flex flex-wrap gap-1.5">
+          {Object.keys(presets).map((n) => (
+            <Button
+              key={n}
+              variant="outline"
+              size="sm"
+              onClick={() => (setValues({ ...values, ...presets[n] }), setPresetName(n), toast.success(`Đã nạp preset "${n}"`))}
+            >
+              {n}
+            </Button>
+          ))}
+        </div>
+        <div className="flex gap-2">
+          <Input value={presetName} onChange={(e) => setPresetName(e.target.value)} placeholder="Tên preset" aria-label="Tên preset" />
+          <Button
+            variant="outline"
+            size="icon"
+            title="Lưu thiết lập hiện tại thành preset"
+            aria-label="Lưu preset"
+            disabled={!presetName.trim()}
+            onClick={() => (updatePresets({ ...presets, [presetName.trim()]: values }), toast.success(`Đã lưu "${presetName.trim()}"`))}
+          >
+            <Save />
+          </Button>
+          <Button
+            variant="outline"
+            size="icon"
+            title="Xoá preset có tên này"
+            aria-label="Xoá preset"
+            disabled={!(presetName.trim() in presets)}
+            onClick={() => {
+              const { [presetName.trim()]: _, ...rest } = presets
+              updatePresets(rest)
+            }}
+          >
+            <Trash2 />
+          </Button>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="ghost" size="sm" onClick={exportPresets} disabled={!Object.keys(presets).length}>
+            <Download /> Xuất
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => importRef.current?.click()}>
+            <Upload /> Nhập
+          </Button>
+          <input ref={importRef} type="file" accept="application/json" hidden onChange={(e) => e.target.files?.[0] && importPresets(e.target.files[0])} />
+        </div>
+      </Tile>
+    </TileGrid>
+  )
+}
+
+function AskFirst({ on, set }: { on: boolean; set: (on: boolean) => void }) {
+  return (
+    <label className="text-muted-foreground flex cursor-pointer items-center gap-1.5 text-xs">
+      <input type="checkbox" className="accent-primary size-4" checked={on} onChange={(e) => set(e.target.checked)} />
+      Luôn xem prompt trước khi tạo
+    </label>
+  )
+}

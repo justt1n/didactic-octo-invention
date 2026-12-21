@@ -1,0 +1,1221 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { toast } from 'sonner'
+import { Brush, Dices, Images, Maximize, Shuffle, Settings2, Sparkles, UsersRound, Workflow } from 'lucide-react'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Toaster } from '@/components/ui/sonner'
+import { CharactersComposer } from '@/components/CharactersComposer'
+import { PreviewContext, TagEditContext, type Previews, type TagEdit } from '@/components/BuilderPanel'
+import { ComfyPage } from '@/components/ComfyPage'
+import { EditPage, type EditSource } from '@/components/EditPage'
+import { randomVariation } from '@/components/FieldRenderer'
+import { RandomPage } from '@/components/RandomPage'
+import type { ImageSource } from '@/components/SourcePicker'
+import { UpscalePage, type UpscaleRequest } from '@/components/UpscalePage'
+import { VaryPage, type VaryRequest } from '@/components/VaryPage'
+import { randomForm } from '@/lib/random'
+import type { EditRequest } from '@/components/EditPanel'
+import { Gallery, type LibraryFilter } from '@/components/Gallery'
+import { LiveBar, type Job } from '@/components/LiveBar'
+import { ResultGrid, type GridSize } from '@/components/ResultGrid'
+import { SettingsPage } from '@/components/SettingsPage'
+import { StudioComposer } from '@/components/StudioComposer'
+import {
+  cancelJob,
+  ComfyError,
+  connect,
+  deleteOutputs,
+  fetchBlob,
+  jobState,
+  listOutputs,
+  loadCharacters,
+  loadFavorites,
+  loadHistory,
+  loadDefaults,
+  loadTags,
+  loadReveal,
+  saveReveal,
+  saveTags,
+  loadSettings,
+  otherJobs,
+  probe,
+  pushInput,
+  queuePrompt,
+  saveCharacters,
+  saveFavorites,
+  saveHistory,
+  TMP,
+  uploadBlob,
+  uploadToInput,
+  viewUrl,
+  type Character,
+  type OtherJob,
+  type ComfyEvent,
+  type Settings,
+} from '@/lib/comfy'
+import {
+  applyBuilder,
+  applyStep,
+  buildPrompt,
+  builderState,
+  compose,
+  defaults,
+  mergeStoredForm,
+  outsideParams,
+  reuseForm,
+  withDefaults,
+  withTags,
+  withoutCandid,
+  stateFromRecord,
+  inRunOrder,
+  withCharacter,
+  type AppConfig,
+  type DefaultsOverride,
+  type TagsOverride,
+  type SetValues,
+  type StepId,
+  type Values,
+} from '@/lib/graph'
+import { PREVIEW_PREFIX, previewFiles, previewKey, previewPrompt } from '@/lib/preview'
+import { levelMaxOf, revealErrors, type RevealTier } from '@/lib/reveal'
+
+/** Hidden fields naming input images (draft to finish, image + mask to edit); a fresh generate clears them all. */
+const INPUT_IMAGES = ['draft_image', 'edit_full', 'edit_image', 'edit_mask', 'up_image', 'var_image'] as const
+const NO_INPUTS: Values = {
+  draft_image: '',
+  edit_full: '',
+  edit_image: '',
+  edit_mask: '',
+  edit_prompt: '',
+  up_image: '',
+  var_image: '',
+  aspect: 0,
+}
+
+// v3: outfit got its own box and the tiers became reveal levels on top of it
+const FORM_KEY = 'xianxia.form.v3'
+// presentation only
+const UI_KEY = 'xianxia.ui'
+type View = 'studio' | 'random' | 'characters' | 'edit' | 'upscale' | 'vary' | 'library' | 'settings' | 'comfy'
+type Ui = {
+  view: View
+  charTab: 'face' | 'wardrobe'
+  grid: GridSize
+  random?: Values
+  library?: LibraryFilter
+}
+
+function readUi(): Ui {
+  const fallback: Ui = { view: 'studio', charTab: 'face', grid: 'm' }
+  try {
+    return { ...fallback, ...JSON.parse(localStorage.getItem(UI_KEY) ?? '{}') }
+  } catch {
+    return fallback
+  }
+}
+
+// defaults the stored form was saved against: a field still equal to its old default was never
+// edited, so it follows app.json changes instead of pinning a stale value (e.g. the reveal tiers)
+const DEFAULTS_KEY = 'xianxia.form.defaults'
+
+function restoreForm(cfg: AppConfig): Values {
+  const fresh = defaults(cfg)
+  let v: Values
+  try {
+    const stored: Values = JSON.parse(localStorage.getItem(FORM_KEY) ?? '{}')
+    const prev: Values | null = JSON.parse(localStorage.getItem(DEFAULTS_KEY) ?? 'null')
+    // forms reused from a random image before reuse cleaned them carry its hidden candid settings
+    v = reconcileBuilders(cfg, withoutCandid(cfg, mergeStoredForm(cfg, stored, prev)))
+    // both, or the next load diffs this merged form against defaults it was not saved with
+    localStorage.setItem(DEFAULTS_KEY, JSON.stringify(fresh))
+    localStorage.setItem(FORM_KEY, JSON.stringify(v))
+  } catch {
+    return fresh
+  }
+  return v
+}
+
+/** An image tab's source: one whose params say it came from outside the app is treated as such (params null). */
+const inside = <T extends ImageSource | null>(s: T): T => (s?.params?.outside ? ({ ...s, params: null } as T) : s)
+
+/** Seconds per random image by mode (measured on the M1 Pro, REVIEW.md section 5), for the batch estimate. */
+// Ngẫu nhiên tab ETA per image, measured on the M1 Pro with --use-pytorch-cross-attention and the random hires ×1.3
+// (2026-12-21); max is an estimate (old 8 min scaled by the same gains)
+const MODE_SECONDS: Record<string, number> = { fast: 60, hq: 110, max: 330 }
+
+// a builder whose prompt text no longer matches its picks: with picks saved, the text is rebuilt from them (an option's
+// tags were edited in app.json or in the app); with none (form saved before builders existed) the text becomes free
+// text instead of being lost on the first pick
+function reconcileBuilders(cfg: AppConfig, values: Values): Values {
+  let v = values
+  for (const [b, bd] of Object.entries(cfg.builders)) {
+    const stored = String(v[bd.target] ?? '')
+    const st = builderState(cfg.builders, b, v)
+    if (compose(bd, st) !== stored) v = applyBuilder(cfg.builders, b, v, Object.keys(st).length ? st : stateFromRecord(bd, undefined, stored))
+  }
+  return v
+}
+
+export default function App() {
+  // app.json as shipped, and the reveal tiers edited in Settings (null: app.json's own)
+  const [base, setBase] = useState<AppConfig | null>(null)
+  const [tiers, setTiers] = useState<RevealTier[] | null>(null)
+  const [overrides, setOverrides] = useState<DefaultsOverride | null>(null)
+  // option tags / base text of the builders edited in the app (null: app.json's own)
+  const [tags, setTags] = useState<TagsOverride | null>(null)
+  const [loadError, setLoadError] = useState('')
+
+  useEffect(() => {
+    const app = fetch('/xianxia/app.json').then((r) => (r.ok ? r.json() : Promise.reject(new Error(`app.json: HTTP ${r.status}`))))
+    const edited = loadReveal().catch(() => null)
+    const defs = loadDefaults().catch(() => null)
+    const tagsEdited = loadTags().catch(() => null)
+    Promise.all([app, edited, defs, tagsEdited])
+      .then(([c, r, d, t]: [AppConfig, Awaited<typeof edited>, DefaultsOverride | null, TagsOverride | null]) => {
+        setBase(c)
+        setOverrides(d)
+        setTags(t)
+        // an edited list that no longer fits app.json (e.g. the scale got shorter) is set aside, not fatal
+        if (r && !revealErrors(r.tiers, levelMaxOf(c)).length) setTiers(r.tiers)
+        else if (r) toast.warning('Bậc độ gợi cảm đã sửa không còn hợp lệ, đang dùng mặc định. Mở Cài đặt để sửa lại.')
+      })
+      .catch((e) => setLoadError(String(e)))
+  }, [])
+  const cfg = useMemo(
+    () => base && withDefaults(withTags(tiers ? { ...base, reveal: { ...base.reveal, tiers } } : base, tags), overrides),
+    [base, tiers, overrides, tags],
+  )
+
+  if (loadError) return <p className="text-destructive p-8">Không đọc được cấu hình. {loadError}</p>
+  if (!cfg || !base) return null
+  return (
+    <Studio
+      cfg={cfg}
+      reveal={{
+        defaultTiers: base.reveal.tiers,
+        edited: tiers !== null,
+        onTiers: setTiers,
+      }}
+      defaults={{ base, edited: overrides !== null, onDefaults: setOverrides }}
+      tags={{ defaults: base.builders, override: tags, onTags: setTags }}
+    />
+  )
+}
+
+type RevealProps = {
+  defaultTiers: RevealTier[]
+  edited: boolean
+  onTiers: (t: RevealTier[] | null) => void
+}
+type DefaultsProps = {
+  base: AppConfig
+  edited: boolean
+  onDefaults: (o: DefaultsOverride | null) => void
+}
+
+type TagsProps = {
+  defaults: AppConfig['builders']
+  override: TagsOverride | null
+  onTags: (t: TagsOverride) => void
+}
+
+function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig; reveal: RevealProps; defaults: DefaultsProps; tags: TagsProps }) {
+  // a reveal tier's tags edited from a page's Độ hở menu: saved like the Settings editor saves the whole list
+  const editTier = async (i: number, tags: string) => {
+    const tiers = cfg.reveal.tiers.map((t, j) => (j === i ? { ...t, tags } : t))
+    await saveReveal({ tiers })
+    reveal.onTiers(tiers)
+  }
+  const [values, setValuesRaw] = useState(() => restoreForm(cfg))
+  const [jobs, setJobs] = useState<Job[]>([])
+  const [preview, setPreview] = useState<string | null>(null)
+  const [files, setFiles] = useState<string[]>([])
+  // when the current `files` listing was requested: a done job older than that whose file is missing was deleted outside the app
+  const [filesAt, setFilesAt] = useState(0)
+  const [open, setOpen] = useState<string | null>(null)
+  const [chars, setChars] = useState<Character[]>([])
+  const [ui, setUiRaw] = useState(readUi)
+  const setUi = (p: Partial<Ui>) =>
+    setUiRaw((u) => {
+      const next = { ...u, ...p }
+      try {
+        localStorage.setItem(UI_KEY, JSON.stringify(next))
+      } catch {
+        /* not remembered */
+      }
+      return next
+    })
+  const { view } = ui
+  // the ComfyUI editor is heavy: mount it on first visit, then keep it so edits there survive tab switches
+  const [comfySeen, setComfySeen] = useState(ui.view === 'comfy')
+  const setView = (v: View) => {
+    setUi({ view: v })
+    if (v === 'comfy') setComfySeen(true)
+    // images queued from the ComfyUI editor send no events here
+    if (v === 'library') void refreshGallery()
+  }
+  const [settings, setSettings] = useState<Settings>({
+    colabUrl: '',
+    useColab: false,
+  })
+  const colab = settings.useColab ? settings.colabUrl : ''
+  const jobsRef = useRef<Job[]>([])
+  jobsRef.current = jobs
+  const [picked, setPicked] = useState<{
+    file: string
+    seed: number
+    params: Values
+  } | null>(null)
+  useEffect(() => {
+    loadSettings()
+      .then(setSettings)
+      .catch((e) => toast.error((e as Error).message))
+  }, [])
+
+  useEffect(() => {
+    loadCharacters()
+      .then(setChars)
+      .catch((e) => toast.error((e as Error).message))
+  }, [])
+
+  // finished jobs persist to user/default/xianxia_history.json so step grids survive a reload
+  const [historyLoaded, setHistoryLoaded] = useState(false)
+  useEffect(() => {
+    loadHistory()
+      .then((items) => {
+        setJobs((js) => [
+          ...js,
+          ...items
+            .filter((h) => !js.some((j) => j.id === h.id))
+            .map((h): Job => ({
+              id: h.id,
+              params: h.params,
+              stageNodes: [],
+              status: 'done',
+              images: [h.file],
+              endedAt: h.at,
+            })),
+        ])
+        // only after a successful read: saving on a failed read would overwrite the file with this session alone
+        setHistoryLoaded(true)
+      })
+      .catch((e) => toast.error(`${(e as Error).message}. Ảnh mới trong phiên này sẽ không được ghi vào lịch sử.`))
+  }, [])
+  const doneJobs = jobs.filter((j) => j.status === 'done' && j.images[0])
+  const doneKey = doneJobs.map((j) => j.id).join()
+  // files deleted in this tab, so the merge with the stored history (another tab's items) does not bring them back
+  const removed = useRef(new Set<string>())
+  // bumped when params change without the done set changing (character renamed)
+  const [historyRev, setHistoryRev] = useState(0)
+  useEffect(() => {
+    if (!historyLoaded) return
+    saveHistory(
+      doneJobs.map((j) => ({
+        id: j.id,
+        file: j.images[0],
+        params: j.params,
+        at: j.endedAt ?? Date.now(),
+      })),
+      removed.current,
+    ).catch((e) => toast.error((e as Error).message))
+    // doneKey + historyRev capture exactly when the persisted set changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [historyLoaded, doneKey, historyRev])
+
+  const [favorites, setFavorites] = useState<string[]>([])
+  useEffect(() => {
+    loadFavorites()
+      .then(setFavorites)
+      .catch((e) => toast.error((e as Error).message))
+  }, [])
+  /** star (on) or unstar several images at once; newest stars first */
+  const favoriteMany = (fs: string[], on: boolean) => {
+    const next = on ? [...fs.filter((f) => !favorites.includes(f)), ...favorites] : favorites.filter((x) => !fs.includes(x))
+    setFavorites(next)
+    saveFavorites(next).catch((e) => toast.error((e as Error).message))
+  }
+  const toggleFavorite = (f: string) => favoriteMany([f], !favorites.includes(f))
+
+  // params and finish time per output file, so the library can filter by step / character, group by day and offer "finish"
+  const meta: Record<string, Values> = {}
+  const times: Record<string, number> = {}
+  for (const j of jobs)
+    for (const f of j.images) {
+      meta[f] ??= j.params
+      if (j.endedAt) times[f] ??= j.endedAt
+    }
+
+  const deleteImages = async (fs: string[]) => {
+    try {
+      const gone = await deleteOutputs(fs)
+      // drop them from history too (the persist effect rewrites the file), and from favorites
+      for (const f of gone) removed.current.add(f)
+      setJobs((js) => js.filter((j) => !j.images.some((f) => gone.includes(f))))
+      if (gone.some((f) => favorites.includes(f))) favoriteMany(gone, false)
+      setFiles((all) => all.filter((x) => !gone.includes(x)))
+      setPicked((p) => (p && gone.includes(p.file) ? null : p))
+      toast.success(gone.length > 1 ? `Đã xoá ${gone.length} ảnh` : 'Đã xoá ảnh')
+    } catch (e) {
+      toast.error((e as Error).message)
+    }
+  }
+  const deleteImage = (f: string) => deleteImages([f])
+
+  const renameInHistory = (from: string, to: string) => {
+    setJobs((js) => js.map((j) => (j.params.characterName === from ? { ...j, params: { ...j.params, characterName: to } } : j)))
+    setHistoryRev((r) => r + 1)
+  }
+
+  const saveChars = async (next: Character[], msg: string) => {
+    try {
+      await saveCharacters(next)
+      setChars(next)
+      toast.success(msg)
+      return true
+    } catch (e) {
+      toast.error((e as Error).message)
+      return false
+    }
+  }
+
+  // an updater applies to the form as it is then, not as it was before an await (typing meanwhile is kept)
+  const setValues: SetValues = (v) =>
+    setValuesRaw((prev) => {
+      const next = typeof v === 'function' ? v(prev) : v
+      try {
+        localStorage.setItem(FORM_KEY, JSON.stringify(next))
+      } catch {
+        /* private mode: form just won't be remembered */
+      }
+      return next
+    })
+
+  // defaults edited in Settings reach the open form, except in boxes the user changed themselves
+  const prevCfg = useRef(cfg)
+  useEffect(() => {
+    const prev = prevCfg.current
+    prevCfg.current = cfg
+    if (prev === cfg) return
+    setValues(reconcileBuilders(cfg, mergeStoredForm(cfg, values, defaults(prev))))
+    try {
+      localStorage.setItem(DEFAULTS_KEY, JSON.stringify(defaults(cfg)))
+    } catch {
+      /* not remembered */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cfg])
+
+  const refreshGallery = useCallback(() => {
+    const at = Date.now()
+    return listOutputs(cfg.output_prefix)
+      .then((fs) => {
+        setFiles(fs)
+        setFilesAt(at)
+      })
+      .catch(() => toast.error('Không tải được thư viện ảnh'))
+  }, [cfg.output_prefix])
+  useEffect(() => {
+    refreshGallery()
+  }, [refreshGallery])
+
+  const onEvent = useCallback(
+    (e: ComfyEvent) => {
+      const patch = (id: string, p: Partial<Job>) => setJobs((js) => js.map((j) => (j.id === id ? { ...j, ...p } : j)))
+      switch (e.type) {
+        case 'preview':
+          return setPreview(e.url)
+        case 'start':
+          setPreview(null)
+          return patch(e.promptId, {
+            status: 'running',
+            startedAt: Date.now(),
+          })
+        case 'node':
+          return patch(e.promptId, { node: e.node, value: 0, max: 0 })
+        case 'progress':
+          return patch(e.promptId, {
+            node: e.node,
+            value: e.value,
+            max: e.max,
+          })
+        case 'images':
+          return setJobs((js) =>
+            js.map((j) =>
+              j.id === e.promptId
+                ? {
+                    ...j,
+                    images: [...j.images, ...e.images.filter((i) => i.type === 'output').map((i) => i.filename)],
+                  }
+                : j,
+            ),
+          )
+        case 'done':
+          patch(e.promptId, { status: 'done', endedAt: Date.now() })
+          toast.success('Xong một ảnh')
+          // jobs take minutes: tell the user even when this tab is in the background
+          if (document.hidden && 'Notification' in window && Notification.permission === 'granted')
+            new Notification(cfg.title, {
+              body: 'Xong một ảnh',
+              icon: '/favicon.ico',
+            })
+          return void refreshGallery()
+        case 'interrupted':
+          return patch(e.promptId, { status: 'cancelled' })
+        case 'error':
+          toast.error(`Lỗi ở node ${e.node} (${e.nodeType})`, {
+            description: e.message,
+          })
+          return patch(e.promptId, {
+            status: 'error',
+            error: `${e.nodeType}: ${e.message}`,
+          })
+      }
+    },
+    [refreshGallery, cfg.title],
+  )
+  // ids being POSTed: listed before the server knows them, so a resync meanwhile must not call them lost
+  const posting = useRef(new Set<string>())
+  // events sent while the socket was down (or before a ComfyUI restart) are lost: ask the server where each open job stands
+  const resync = useCallback(
+    async (base: string, only?: Job[]) => {
+      const open = (only ?? jobsRef.current).filter(
+        (j) => (j.base ?? '') === base && (j.status === 'queued' || j.status === 'running') && !posting.current.has(j.id),
+      )
+      let finished = false
+      for (const j of open) {
+        try {
+          const st = await jobState(j.id, base)
+          const p: Partial<Job> = st
+            ? {
+                status: st.status,
+                error: st.error,
+                ...(st.status === 'done' && {
+                  images: st.images,
+                  endedAt: Date.now(),
+                }),
+              }
+            : {
+                status: 'error',
+                error: 'ComfyUI không còn job này (đã khởi động lại?)',
+              }
+          finished ||= st?.status === 'done'
+          if (st?.status !== j.status) setJobs((js) => js.map((x) => (x.id === j.id ? { ...x, ...p } : x)))
+        } catch {
+          /* server unreachable: the next reconnect tries again */
+        }
+      }
+      if (finished) void refreshGallery()
+    },
+    [refreshGallery],
+  )
+  useEffect(() => connect(onEvent, '', undefined, () => void resync('')), [onEvent, resync])
+
+  // jobs on this machine queued elsewhere (ComfyUI editor, scripts, another tab) send no events here: poll the queue
+  const [others, setOthers] = useState<OtherJob[]>([])
+  // when each one was first seen running, for its timer
+  const otherStart = useRef(new Map<string, number>())
+  useEffect(() => {
+    let last = new Set<string>()
+    const poll = () =>
+      otherJobs((id) => posting.current.has(id) || jobsRef.current.some((j) => j.id === id && !j.base))
+        .then((js) => {
+          const now = new Set(js.map((j) => j.id))
+          // one finished: its image may be in the library now
+          if ([...last].some((id) => !now.has(id))) void refreshGallery()
+          last = now
+          for (const j of js) if (j.running && !otherStart.current.has(j.id)) otherStart.current.set(j.id, Date.now())
+          for (const id of otherStart.current.keys()) if (!now.has(id)) otherStart.current.delete(id)
+          setOthers((old) => (old.length || js.length ? js : old))
+        })
+        .catch(() => {
+          /* server down: the next poll tries again */
+        })
+    poll()
+    const t = setInterval(poll, 2000)
+    return () => clearInterval(t)
+  }, [refreshGallery])
+
+  // images already copied to a remote GPU this session ("base|path")
+  const pushed = useRef(new Set<string>())
+
+  // Colab socket dropped: if the runtime is really gone (quota hit, disconnected), rerun its unfinished jobs here.
+  // ponytail: a job Colab was running when a short tunnel blip fooled probe() could run twice; harmless, just wasted GPU.
+  useEffect(() => {
+    if (!colab) return
+    let busy = false
+    const onDrop = async () => {
+      // a restarted runtime behind the same URL has none of the files pushed before
+      pushed.current.clear()
+      // set before the probe (up to 3 s): the socket retries every 1.5 s and would rerun the same jobs again
+      if (busy) return
+      busy = true
+      try {
+        const stranded = jobsRef.current.filter((j) => j.base === colab && (j.status === 'queued' || j.status === 'running'))
+        if (!stranded.length || (await probe(colab))) return
+        toast.warning(`Mất kết nối Colab, chạy lại ${stranded.length} ảnh trên máy`)
+        for (const j of stranded) {
+          const id = crypto.randomUUID()
+          setJobs((js) => js.map((x) => (x.id === j.id ? { ...x, id, base: undefined, status: 'queued', node: null } : x)))
+          posting.current.add(id)
+          try {
+            await queuePrompt(buildPrompt(cfg, j.params), j.params, '', { id })
+          } catch (err) {
+            setJobs((js) => js.map((x) => (x.id === id ? { ...x, status: 'error', error: String(err) } : x)))
+          } finally {
+            posting.current.delete(id)
+          }
+        }
+      } finally {
+        busy = false
+      }
+    }
+    return connect(onEvent, colab, onDrop, () => void resync(colab))
+  }, [colab, onEvent, cfg, resync])
+
+  /** Queue fully-resolved params (step rules already applied). `front`: interactive jobs skip ahead of waiting batches. */
+  const enqueue = async (batch: Values[], front = false) => {
+    if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission()
+    // Colab first when enabled and alive, otherwise this machine
+    const base = colab && (await probe(colab)) ? colab : ''
+    if (colab && !base) toast.info('Colab không phản hồi, chạy trên máy')
+    for (const params of batch) {
+      const prompt = buildPrompt(cfg, params)
+      try {
+        for (const k of INPUT_IMAGES) {
+          const path = String(params[k] ?? '')
+          if (base && path && !pushed.current.has(`${base}|${path}`)) {
+            await pushInput(base, path)
+            pushed.current.add(`${base}|${path}`)
+          }
+        }
+        // listed before the POST: its first events can arrive before the POST returns (empty queue, all cached)
+        const id = crypto.randomUUID()
+        const stageNodes = inRunOrder(
+          prompt,
+          Object.keys(cfg.stages).filter((n) => n in prompt),
+        )
+        setJobs((js) => [
+          {
+            id,
+            params,
+            stageNodes,
+            status: 'queued',
+            images: [],
+            base: base || undefined,
+          },
+          ...js,
+        ])
+        posting.current.add(id)
+        try {
+          await queuePrompt(prompt, params, base, { id, front })
+        } catch (err) {
+          setJobs((js) => js.filter((j) => j.id !== id))
+          throw err
+        } finally {
+          posting.current.delete(id)
+        }
+      } catch (err) {
+        toast.error('ComfyUI từ chối job', {
+          description: err instanceof ComfyError ? err.message : String(err),
+        })
+        return
+      }
+    }
+    if (batch.length > 1) toast.info(`Đã xếp ${batch.length} ảnh vào hàng đợi`)
+  }
+
+  // a fresh generate never starts from a draft, even when the form was reused from a finished image.
+  // With a saved character picked, its face (seed + description) is re-applied: picking another candidate
+  // meanwhile changed the seed under the name shown. Nhân vật > Gương mặt makes new faces, so not there.
+  const toSend = (raw: Values) => {
+    const c = step !== 'character' && chars.find((x) => x.name === raw.characterName)
+    const v = c ? { ...withCharacter(cfg, raw, c), variation: raw.variation } : raw
+    return applyStep(cfg, { ...v, ...NO_INPUTS }, step)
+  }
+  const generate = (batch: Values[]) => enqueue(batch.map(toSend))
+
+  // hires + face fix straight on the draft's pixels, so the base pass is not paid twice. An edited image keeps
+  // its edit text in the prompt (else the hires pass paints the edit back out) and its own aspect.
+  const finishParams = async (params: Values, file: string): Promise<Values> => ({
+    ...params,
+    ...NO_INPUTS,
+    scene: [params.scene, params.edit_prompt].filter(Boolean).join(', '),
+    aspect: params.aspect ?? 0,
+    'toggle.hires': true,
+    'toggle.face': true,
+    draft_image: await uploadToInput(file, `draft_${file}`, TMP),
+  })
+  const finish = async (params: Values, file: string) => {
+    try {
+      await enqueue([await finishParams(params, file)], true)
+      toast.info('Đang hoàn thiện ảnh nháp (hires + sửa mặt)')
+    } catch (err) {
+      toast.error('Không hoàn thiện được ảnh', { description: String(err) })
+    }
+  }
+
+  // inpaint the painted area: the crop around it is painted at ~1 MP and pasted back, the rest keeps its pixels
+  // every setter goes through inside(): an image flagged outside the app stays params-null in every tab
+  const [editSrc, setEditSrcRaw] = useState<EditSource | null>(null)
+  const [upSrc, setUpSrcRaw] = useState<ImageSource | null>(null)
+  const [varSrc, setVarSrcRaw] = useState<ImageSource | null>(null)
+  const setEditSrc = (s: EditSource | null) => setEditSrcRaw(inside(s))
+  const setUpSrc = (s: ImageSource | null) => setUpSrcRaw(inside(s))
+  const setVarSrc = (s: ImageSource | null) => setVarSrcRaw(inside(s))
+  /** open an image in the Sửa ảnh / Phóng to / Biến thể tab */
+  const openIn = (tab: 'edit' | 'upscale' | 'vary', params: Values | null, file: string) => {
+    const src = { src: viewUrl(file), params, name: file }
+    ;({ edit: setEditSrc, upscale: setUpSrc, vary: setVarSrc })[tab](src)
+    setOpen(null)
+    setView(tab)
+  }
+  /** the source image's bytes in input/xianxia/tmp/, for LoadImage */
+  const toInput = async (s: ImageSource, name: string) => uploadBlob(await fetchBlob(s.src), name, TMP)
+
+  // ESRGAN to the target size, optional tiled redraw, optional face fix; the source keeps its own model/prompt
+  const upscale = async (r: UpscaleRequest) => {
+    if (!upSrc) return
+    try {
+      const up_image = await toInput(upSrc, `up_${Date.now()}.png`)
+      await enqueue(
+        [
+          {
+            ...(upSrc.params ?? outsideParams(cfg)),
+            ...NO_INPUTS,
+            step: 'upscale',
+            up_image,
+            up_model: r.model,
+            up_w: r.w,
+            up_h: r.h,
+            up_redraw: r.redraw,
+            up_ctx: !!upSrc.params,
+            aspect: r.w / r.h,
+            'toggle.face': r.face,
+            'toggle.hires': true, // a finished image, not a draft to finish
+          },
+        ],
+        true,
+      )
+      toast.info(`Đang phóng to lên ${r.w}×${r.h}`)
+    } catch (err) {
+      toast.error('Không phóng to được ảnh', { description: String(err) })
+    }
+  }
+
+  // new images from the source's pixels: its own prompt (+ extra) or, for outside images, the typed description
+  const vary = async (r: VaryRequest) => {
+    if (!varSrc) return
+    const p = varSrc.params
+    const base: Values = p ? { ...p, scene: [p.scene, r.prompt].filter(Boolean).join(', ') } : { ...outsideParams(cfg), scene: r.prompt }
+    const toggles = Object.fromEntries(Object.entries(cfg.modes.find((m) => m.id === r.mode)?.toggles ?? {}).map(([t, on]) => [`toggle.${t}`, on]))
+    try {
+      const var_image = await toInput(varSrc, `var_${Date.now()}.png`)
+      await enqueue(
+        Array.from({ length: r.count }, () => ({
+          ...base,
+          ...NO_INPUTS,
+          ...toggles,
+          step: 'vary',
+          var_image,
+          var_w: r.w,
+          var_h: r.h,
+          var_strength: r.strength,
+          aspect: r.w / r.h,
+          variation: randomVariation(), // the face seed stays, only the base pass differs
+        })),
+        true,
+      )
+    } catch (err) {
+      toast.error('Không tạo được biến thể', { description: String(err) })
+    }
+  }
+  const edit = async (r: EditRequest) => {
+    const base = editSrc?.params ?? outsideParams(cfg)
+    // the image's own prompt only fits a crop that is the whole image: on a close-up crop it paints the
+    // character/outfit into the spot (a lotus became sheer fabric). Else, and for outside images: edit text + style tags.
+    const ctx = !!editSrc?.params && r.whole
+    try {
+      const stamp = Date.now()
+      const [edit_full, edit_image, edit_mask] = await Promise.all([
+        uploadBlob(r.full, `edit_${stamp}_full.png`, TMP),
+        uploadBlob(r.crop, `edit_${stamp}_crop.png`, TMP),
+        uploadBlob(r.mask, `edit_${stamp}_mask.png`, TMP),
+      ])
+      await enqueue(
+        [
+          {
+            ...base,
+            ...NO_INPUTS,
+            step: 'edit',
+            'toggle.edit_ctx': ctx,
+            edit_full,
+            edit_image,
+            edit_mask,
+            edit_x: r.x,
+            edit_y: r.y,
+            edit_cw: r.cw,
+            edit_ch: r.ch,
+            edit_w: r.w,
+            edit_h: r.h,
+            aspect: r.aspect,
+            edit_prompt: r.prompt ? `(${r.prompt}:1.3)` : '',
+            edit_denoise: r.strength,
+            variation: stamp % 1_000_000, // each retry paints something different
+          },
+        ],
+        true,
+      )
+      toast.info(`Đang sửa vùng tô (vẽ ở ${r.w}×${r.h})`)
+    } catch (err) {
+      toast.error('Không sửa được ảnh', { description: String(err) })
+    }
+  }
+
+  // by id only: a global interrupt would stop whatever runs on :8188, another session's job included
+  const cancel = async (job: Job) => {
+    try {
+      const live = await cancelJob(job.id, job.base, job.status === 'running')
+      // a running job reports 'interrupted' itself; one the server no longer has means our status is stale
+      if (job.status === 'queued') setJobs((js) => js.map((j) => (j.id === job.id ? { ...j, status: 'cancelled' } : j)))
+      else if (!live) void resync(job.base ?? '', [job])
+    } catch (err) {
+      toast.error('Không huỷ được', { description: String(err) })
+    }
+  }
+
+  const current = chars.find((c) => c.name === values.characterName)
+  // which generation rules apply: Tạo ảnh composes scenes, Nhân vật makes faces / outfit trials
+  const step: StepId = view !== 'characters' ? 'scene' : ui.charTab === 'wardrobe' && current ? 'wardrobe' : 'character'
+  const queue = jobs.filter((j) => j.status === 'queued' || j.status === 'running').length
+  const have = new Set(files)
+  // cancelled jobs, and finished ones whose file was deleted outside the app since
+  const shown = (j: Job) => j.status !== 'cancelled' && !(j.status === 'done' && j.images[0] && (j.endedAt ?? 0) < filesAt && !have.has(j.images[0]))
+  const favs = favorites.filter((f) => have.has(f))
+  const candidates = jobs.filter((j) => j.params.step === 'character' && shown(j))
+  const trials = jobs.filter((j) => j.params.step === 'wardrobe' && j.params.characterName === values.characterName && shown(j))
+  const scenes = jobs.filter((j) => j.params.step === 'scene' && shown(j))
+  const edits = jobs.filter((j) => j.params.step === 'edit' && shown(j))
+  const randoms = jobs.filter((j) => j.params.step === 'random' && shown(j))
+  const upscales = jobs.filter((j) => j.params.step === 'upscale' && shown(j))
+  const variations = jobs.filter((j) => j.params.step === 'vary' && shown(j))
+  // the Ngẫu nhiên tab keeps its own reveal settings + count, starting from the studio's
+  const randomVals: Values = ui.random ?? {
+    level: values.level,
+    reveal_gain: values.reveal_gain,
+    count: 4,
+  }
+  // drafts by default: finish only the ones worth it (REVIEW.md F1)
+  const randomMode = cfg.modes.find((m) => m.id === (randomVals.mode ?? 'fast')) ?? cfg.modes[0]
+  const generateRandom = (n: number) => {
+    const c = chars.find((x) => x.name === randomVals.char)
+    const toggles = Object.fromEntries(Object.entries(randomMode?.toggles ?? {}).map(([t, on]) => [`toggle.${t}`, on]))
+    return enqueue(
+      Array.from({ length: n }, () => {
+        const v = randomForm(cfg, randomVals)
+        // a saved character keeps its face (seed + description); only the layout varies
+        const form = c
+          ? {
+              ...withCharacter(cfg, v, c),
+              variation: randomVariation(),
+              random_caption: `${c.name} · ${v.random_caption}`,
+            }
+          : v
+        return { ...form, ...toggles, ...NO_INPUTS }
+      }),
+    )
+  }
+  // favourite random drafts not finished (or being finished) yet
+  const finishing = new Set(
+    jobs.filter((j) => j.params.draft_image && j.status !== 'error' && j.status !== 'cancelled').map((j) => String(j.params.draft_image).split('/').pop()),
+  )
+  const favDrafts = randoms.filter(
+    (j) => j.status === 'done' && j.images[0] && j.params['toggle.hires'] === false && favs.includes(j.images[0]) && !finishing.has(`draft_${j.images[0]}`),
+  )
+  /** queue hires + face fix for several draft images at once */
+  const finishMany = async (items: [Values, string][]) => {
+    try {
+      await enqueue(await Promise.all(items.map(([params, file]) => finishParams(params, file))), true)
+      toast.info(`Đang hoàn thiện ${items.length} ảnh nháp`)
+    } catch (err) {
+      toast.error('Không hoàn thiện được ảnh', { description: String(err) })
+    }
+  }
+  const finishFavorites = () => finishMany(favDrafts.map((j) => [j.params, j.images[0]]))
+  const dismiss = (job: Job) => setJobs((js) => js.filter((j) => j.id !== job.id))
+  // "Dùng lại" lands on the page that makes this kind of image, with the form it will really send
+  const reuse = (p: Values) => {
+    setValues(reuseForm(cfg, p))
+    const face = p.step === 'character'
+    if (face || p.step === 'wardrobe') setUi({ view: 'characters', charTab: face ? 'face' : 'wardrobe' })
+    else setView('studio')
+    toast.success(face || p.step === 'wardrobe' ? 'Đã nạp thông số vào Nhân vật' : 'Đã nạp thông số vào Tạo ảnh')
+  }
+  const trialOf = (v: Values) => trials.find((j) => j.images[0] && j.params.outfit === v.outfit && j.params.level === v.level)
+
+  // bring back the exact description that made this face, so the commit saves matching prompt + portrait
+  const pickCandidate = (j: Job) => {
+    const seed = Number(j.params.seed)
+    const design = Object.fromEntries(Object.entries(j.params).filter(([k]) => k.startsWith('b.character.')))
+    const rest = Object.fromEntries(Object.entries(values).filter(([k]) => !k.startsWith('b.character.')))
+    setPicked({ file: j.images[0], seed, params: j.params })
+    setValues({ ...rest, ...design, character: j.params.character, seed })
+  }
+  // bring back exactly the outfit design (builder picks, prompt, reveal level) that made this trial
+  const loadTrial = (j: Job) => {
+    const p = j.params
+    const design = Object.fromEntries(Object.entries(p).filter(([k]) => k.startsWith('b.outfit.')))
+    const rest = Object.fromEntries(Object.entries(values).filter(([k]) => !k.startsWith('b.outfit.')))
+    setValues({
+      ...rest,
+      ...design,
+      outfit: p.outfit,
+      level: p.level,
+      outfitName: p.outfitName ?? '',
+    })
+  }
+
+  const grid = {
+    cfg,
+    preview,
+    size: ui.grid,
+    favorites: favs,
+    onCancel: cancel,
+    onDismiss: dismiss,
+    onFavorite: toggleFavorite,
+    onDelete: deleteImage,
+  }
+  const caption = (j: Job) => [j.params.characterName, j.params.outfitName].filter(Boolean).join(' · ')
+
+  const navItem = (id: View, icon: React.ReactNode, title: string, extra?: React.ReactNode) => (
+    <button
+      key={id}
+      onClick={() => setView(id)}
+      aria-current={view === id ? 'page' : undefined}
+      className={`flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-left text-sm outline-none transition focus-visible:ring-3 focus-visible:ring-ring/50 ${
+        view === id ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground'
+      }`}
+    >
+      {icon}
+      <span className="whitespace-nowrap">{title}</span>
+      {extra !== undefined && <span className="text-muted-foreground ml-auto text-xs tabular-nums">{extra}</span>}
+    </button>
+  )
+  const icon = 'size-5 shrink-0 p-0.5'
+
+  const sizePicker = (
+    <Tabs value={ui.grid} onValueChange={(g) => setUi({ grid: g as GridSize })}>
+      <TabsList aria-label="Cỡ ảnh">
+        <TabsTrigger value="s">Nhỏ</TabsTrigger>
+        <TabsTrigger value="m">Vừa</TabsTrigger>
+        <TabsTrigger value="l">To</TabsTrigger>
+      </TabsList>
+    </Tabs>
+  )
+  const page = (title: string, body: React.ReactNode, results: React.ReactNode) => (
+    <div className="mx-auto max-w-6xl space-y-5 px-5 py-6 lg:px-8">
+      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+      {body}
+      <LiveBar cfg={cfg} jobs={jobs} others={others} otherStart={otherStart.current} onCancel={cancel} />
+      <div className="flex items-center justify-between gap-3 pt-2">
+        <h2 className="text-muted-foreground text-sm font-medium">Kết quả</h2>
+        {sizePicker}
+      </div>
+      {results}
+    </div>
+  )
+
+  // an option's prompt text edited in a builder panel: saved for every page, and the form's prompt is rebuilt from its
+  // picks with the new text (saved characters and outfits rebuild theirs when loaded)
+  const tagEdit: TagEdit = {
+    defaults: tags.defaults,
+    override: tags.override,
+    save: async (next) => {
+      await saveTags(next)
+      tags.onTags(next)
+      const fresh = withTags({ ...cfg, builders: tags.defaults }, next)
+      setValues((v) => reconcileBuilders(fresh, v))
+    },
+  }
+
+  // ---- option illustrations (hover in the builder panels): own preview images, else a library image using the option
+  const [pvFiles, setPvFiles] = useState<Record<string, string>>({})
+  const [pvPending, setPvPending] = useState<string[]>([])
+  const refreshPreviews = useCallback(
+    () =>
+      listOutputs(PREVIEW_PREFIX)
+        .then((fs) => setPvFiles(previewFiles(fs)))
+        .catch(() => {}),
+    [],
+  )
+  useEffect(() => {
+    void refreshPreviews()
+  }, [refreshPreviews])
+  // queued illustrations are not tracked as jobs: poll the listing and the queue until they are all done
+  useEffect(() => {
+    if (!pvPending.length) return
+    const t = setInterval(async () => {
+      void refreshPreviews()
+      try {
+        const q: { queue_running: unknown[][]; queue_pending: unknown[][] } = await (await fetch('/queue')).json()
+        const waiting = new Set([...q.queue_running, ...q.queue_pending].map((x) => String(x[1])))
+        setPvPending((ids) => ids.filter((id) => waiting.has(id)))
+      } catch {
+        /* next tick */
+      }
+    }, 10_000)
+    return () => clearInterval(t)
+  }, [pvPending.length, refreshPreviews])
+  const libraryUse: Record<string, string> = {}
+  for (const f of files)
+    for (const [k, v] of Object.entries(meta[f] ?? {}))
+      if (k.startsWith('b.') && v)
+        for (const opt of String(v).split(',')) {
+          const [, b, attr] = k.split('.')
+          libraryUse[previewKey(b, attr, opt)] ??= f
+        }
+  const previews: Previews = {
+    of: (b, attr, opt) => {
+      const own = pvFiles[previewKey(b, attr, opt)]
+      if (own) return { url: viewUrl(own, true), own: true }
+      const lib = libraryUse[previewKey(b, attr, opt)]
+      return lib ? { url: viewUrl(lib, true), own: false } : null
+    },
+    generate: async (b, attr, onlyMissing) => {
+      const a = cfg.builders[b]?.attrs.find((x) => x.id === attr)
+      if (!a) return
+      const opts = a.options.filter((o) => !onlyMissing || !pvFiles[previewKey(b, attr, o.id)])
+      try {
+        const ids: string[] = []
+        for (const o of opts) {
+          const { graph, values } = previewPrompt(cfg, b, attr, o.id)
+          ids.push(await queuePrompt(graph, values))
+        }
+        setPvPending((p) => [...p, ...ids])
+        toast.info(`Đã xếp ${ids.length} ảnh minh hoạ "${a.label}", khoảng ${Math.max(1, Math.round(ids.length * 0.8))} phút`)
+      } catch (e) {
+        toast.error('Không tạo được ảnh minh hoạ', { description: String(e) })
+      }
+    },
+    pending: pvPending.length,
+  }
+
+  return (
+    <PreviewContext.Provider value={previews}>
+      <TagEditContext.Provider value={tagEdit}>
+        <div className="text-foreground flex min-h-svh flex-col lg:grid lg:h-svh lg:grid-cols-[200px_minmax(0,1fr)]">
+          <aside className="bg-sidebar flex flex-col gap-6 border-b px-3 py-4 lg:border-r lg:border-b-0">
+            <div className="flex items-center gap-2.5 px-1.5">
+              <span className="brand-mark" aria-hidden>
+                仙
+              </span>
+              <span className="text-[0.95rem] font-semibold tracking-tight">{cfg.title}</span>
+            </div>
+            <nav aria-label="Trang" className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
+              {navItem('studio', <Sparkles className={icon} aria-hidden />, 'Tạo ảnh', queue > 0 ? `${queue} chờ` : undefined)}
+              {navItem('random', <Dices className={icon} aria-hidden />, 'Ngẫu nhiên')}
+              {navItem('characters', <UsersRound className={icon} aria-hidden />, 'Nhân vật', chars.length)}
+              {navItem('edit', <Brush className={icon} aria-hidden />, 'Sửa ảnh')}
+              {navItem('upscale', <Maximize className={icon} aria-hidden />, 'Phóng to')}
+              {navItem('vary', <Shuffle className={icon} aria-hidden />, 'Biến thể')}
+              {navItem('library', <Images className={icon} aria-hidden />, 'Thư viện', files.length)}
+              {navItem('comfy', <Workflow className={icon} aria-hidden />, 'ComfyUI')}
+            </nav>
+            <div className="mt-auto">{navItem('settings', <Settings2 className={icon} aria-hidden />, 'Cài đặt', colab ? 'Colab' : undefined)}</div>
+          </aside>
+
+          <main className="min-w-0 lg:overflow-y-auto">
+            {comfySeen && <ComfyPage visible={view === 'comfy'} prompt={() => buildPrompt(cfg, applyStep(cfg, { ...values, ...NO_INPUTS }, 'scene'))} />}
+            {view === 'studio' &&
+              page(
+                'Tạo ảnh',
+                <StudioComposer
+                  editTier={editTier}
+                  cfg={cfg}
+                  values={values}
+                  setValues={setValues}
+                  onGenerate={generate}
+                  chars={chars}
+                  onManage={() => setView('characters')}
+                  graphOf={(v) => buildPrompt(cfg, toSend(v))}
+                  sceneFile={scenes.find((j) => j.images[0] && j.params.scene === values.scene)?.images[0]}
+                />,
+                <ResultGrid
+                  {...grid}
+                  jobs={scenes}
+                  caption={caption}
+                  onOpen={(j) => setOpen(j.images[0])}
+                  onFinish={(j) => finish(j.params, j.images[0])}
+                  onReuse={(j) => reuse(j.params)}
+                  empty="Chưa có ảnh nào. Gõ mô tả ở trên rồi bấm Tạo ảnh. Rê chuột lên ảnh để hoàn thiện, dùng lại hoặc yêu thích."
+                />,
+              )}
+            {view === 'characters' &&
+              page(
+                'Nhân vật',
+                <CharactersComposer
+                  editTier={editTier}
+                  cfg={cfg}
+                  values={values}
+                  setValues={setValues}
+                  chars={chars}
+                  tab={step === 'wardrobe' ? 'wardrobe' : 'face'}
+                  setTab={(t) => setUi({ charTab: t })}
+                  picked={picked}
+                  setPicked={setPicked}
+                  saveChars={saveChars}
+                  onGenerate={generate}
+                  onRenamed={renameInHistory}
+                  trialFile={trialOf(values)?.images[0]}
+                />,
+                step === 'wardrobe' ? (
+                  <ResultGrid
+                    {...grid}
+                    jobs={trials}
+                    selected={trialOf(values)?.images[0]}
+                    caption={(j) => String(j.params.outfitName || '')}
+                    onOpen={loadTrial}
+                    onZoom={setOpen}
+                    empty="Chọn mẫu hoặc mô tả một bộ đồ rồi bấm Thử bộ đồ. Bấm một ảnh thử để nạp lại thiết kế đó."
+                  />
+                ) : (
+                  <ResultGrid
+                    {...grid}
+                    jobs={candidates}
+                    selected={picked?.file}
+                    caption={(j) => `seed ${String(j.params.seed)}`}
+                    onOpen={pickCandidate}
+                    onZoom={setOpen}
+                    empty="Chưa có gương mặt nào. Mô tả ở trên rồi bấm Tạo gương mặt."
+                  />
+                ),
+              )}
+            {view === 'random' &&
+              page(
+                'Ngẫu nhiên',
+                <RandomPage
+                  editTier={editTier}
+                  cfg={cfg}
+                  chars={chars}
+                  values={randomVals}
+                  setValues={(v) => setUi({ random: v })}
+                  onGenerate={generateRandom}
+                  secondsPerImage={MODE_SECONDS[randomMode?.id ?? ''] ?? 0}
+                  favDrafts={favDrafts.length}
+                  onFinishFavorites={finishFavorites}
+                />,
+                <ResultGrid
+                  {...grid}
+                  jobs={randoms}
+                  caption={(j) => String(j.params.random_caption ?? '')}
+                  onOpen={(j) => setOpen(j.images[0])}
+                  onFinish={(j) => finish(j.params, j.images[0])}
+                  onReuse={(j) => reuse(j.params)}
+                  empty="Chưa có ảnh ngẫu nhiên. Chọn độ gợi cảm rồi bấm Tạo."
+                />,
+              )}
+            {view === 'edit' &&
+              page(
+                'Sửa ảnh',
+                <EditPage files={files} meta={meta} source={editSrc} setSource={setEditSrc} onSubmit={edit} />,
+                <ResultGrid
+                  {...grid}
+                  jobs={edits}
+                  caption={(j) => String(j.params.edit_prompt ?? '').replace(/^\(|:1\.3\)$/g, '') || 'vẽ lại'}
+                  onOpen={(j) =>
+                    setEditSrc({
+                      src: viewUrl(j.images[0]),
+                      params: j.params,
+                      name: j.images[0],
+                    })
+                  }
+                  onZoom={setOpen}
+                  empty="Chưa sửa ảnh nào. Tô vùng cần đổi ở trên rồi bấm Sửa vùng tô. Bấm một kết quả để sửa tiếp trên ảnh đó."
+                />,
+              )}
+            {view === 'upscale' &&
+              page(
+                'Phóng to',
+                <UpscalePage files={files} meta={meta} source={upSrc} setSource={setUpSrc} onSubmit={upscale} />,
+                <ResultGrid
+                  {...grid}
+                  jobs={upscales}
+                  caption={(j) => `${j.params.up_w}×${j.params.up_h}${Number(j.params.up_redraw) ? ` · chi tiết ${j.params.up_redraw}` : ''}`}
+                  onOpen={(j) => setOpen(j.images[0])}
+                  empty="Chọn một ảnh ở trên, chọn mức phóng rồi bấm Phóng to."
+                />,
+              )}
+            {view === 'vary' &&
+              page(
+                'Biến thể',
+                <VaryPage cfg={cfg} files={files} meta={meta} source={varSrc} setSource={setVarSrc} onSubmit={vary} />,
+                <ResultGrid
+                  {...grid}
+                  jobs={variations}
+                  caption={(j) => `mức ${j.params.var_strength}`}
+                  onOpen={(j) => setOpen(j.images[0])}
+                  onFinish={(j) => finish(j.params, j.images[0])}
+                  onReuse={(j) =>
+                    setVarSrc({
+                      src: viewUrl(j.images[0]),
+                      params: j.params,
+                      name: j.images[0],
+                    })
+                  }
+                  reuseLabel="Lấy ảnh này làm ảnh gốc mới"
+                  empty="Chọn ảnh gốc ở trên rồi bấm Tạo biến thể. Nút Dùng lại trên một kết quả lấy nó làm ảnh gốc mới."
+                />,
+              )}
+            {view === 'settings' && <SettingsPage settings={settings} onSaved={setSettings} cfg={cfg} reveal={reveal} defaults={defaultsEdit} />}
+            {view === 'library' && (
+              <div className="space-y-6 px-5 py-6 lg:px-8">
+                <header>
+                  <h1 className="text-2xl font-semibold tracking-tight">Thư viện</h1>
+                  <p className="text-muted-foreground text-sm tabular-nums">
+                    {files.length} ảnh. Bấm để xem; tích ô góc trái để chọn nhiều ảnh (Shift để chọn một dải).
+                  </p>
+                </header>
+                <Gallery
+                  cfg={cfg}
+                  files={files}
+                  meta={meta}
+                  favorites={favs}
+                  onFavorite={toggleFavorite}
+                  onFavoriteMany={favoriteMany}
+                  onDelete={deleteImages}
+                  times={times}
+                  open={open}
+                  setOpen={setOpen}
+                  onReuse={reuse}
+                  onFinish={finish}
+                  onFinishMany={finishMany}
+                  onOpenIn={openIn}
+                  filter={ui.library}
+                  setFilter={(library) => setUi({ library })}
+                />
+              </div>
+            )}
+          </main>
+
+          {view !== 'library' && (
+            <Gallery
+              cfg={cfg}
+              grid={false}
+              files={files}
+              meta={meta}
+              favorites={favs}
+              onFavorite={toggleFavorite}
+              onFavoriteMany={favoriteMany}
+              onDelete={deleteImages}
+              times={times}
+              open={open}
+              setOpen={setOpen}
+              onReuse={reuse}
+              onFinish={finish}
+              onOpenIn={openIn}
+            />
+          )}
+          <Toaster richColors position="bottom-center" />
+        </div>
+      </TagEditContext.Provider>
+    </PreviewContext.Provider>
+  )
+}

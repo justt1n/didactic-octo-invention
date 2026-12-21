@@ -1,0 +1,58 @@
+import { readFileSync } from 'node:fs'
+import { expect, test } from 'vitest'
+import { buildPrompt, type AppConfig } from './graph'
+import { randomForm } from './random'
+
+const cfg: AppConfig = JSON.parse(readFileSync(new URL('../../../app.json', import.meta.url), 'utf8'))
+// deterministic rng
+const seeded = (s: number) => () => ((s = (s * 1664525 + 1013904223) % 2 ** 32) / 2 ** 32)
+
+test('random forms vary, keep the user reveal level and extra prompt, and honour the picked gaze', () => {
+  const forms = Array.from({ length: 200 }, (_, i) => randomForm(cfg, { level: 33, reveal_gain: 0.5, extra: 'red umbrella' }, seeded(i + 1)))
+  expect(forms.every((f) => String(f.scene).endsWith(', red umbrella'))).toBe(true)
+  expect(forms.every((f) => /\([^()]+:1\.2\)/.test(String(f.scene)))).toBe(true) // action weighted
+  expect(new Set(forms.map((f) => f.scene)).size).toBeGreaterThan(150)
+  expect(forms.every((f) => f.level === 33 && f.step === 'random' && !String(f.outfit).includes('cleavage cutout'))).toBe(true)
+  expect(forms.every((f) => String(f.character).includes('2.5d cg'))).toBe(true)
+  const human = forms.filter((f) => f['b.character.race'] === 'human').length
+  expect(human).toBeGreaterThan(120) // ~70%
+  expect(human).toBeLessThan(165)
+  const candid = forms.filter((f) => f['toggle.candid'])
+  // every gaze equally likely, eye contact included
+  expect(candid.length).toBeGreaterThan(140)
+  expect(candid.length).toBeLessThan(195)
+  for (const f of candid) {
+    expect(String(f.scene)).not.toContain('looking at viewer')
+    expect(String(f.negative)).toContain('eye contact')
+    const g = buildPrompt(cfg, f)
+    expect(String(g['30'].inputs.f_string)).not.toContain('looking at viewer')
+  }
+  for (const f of forms.filter((f) => !f['toggle.candid'])) expect(String(buildPrompt(cfg, f)['30'].inputs.f_string)).toContain('looking at viewer')
+})
+
+test('random picks avoid contradicting pairs, and an extra asking for eye contact turns candid off', () => {
+  const forms = Array.from({ length: 200 }, (_, i) => randomForm(cfg, { extra: 'Looking at viewer, smiling' }, seeded(i + 1)))
+  expect(forms.some((f) => f['b.scene.pose'])).toBe(false)
+  expect(forms.filter((f) => ['closeup', 'behind'].includes(String(f['b.scene.shot'])))).toEqual([])
+  expect(forms.filter((f) => ['closed', 'wink'].includes(String(f['b.character.expression'])))).toEqual([])
+  expect(new Set(forms.map((f) => f['b.scene.shot'])).size).toBeGreaterThan(5)
+  expect(forms.every((f) => !f['toggle.candid'] && !String(f.negative).includes('eye contact'))).toBe(true)
+})
+
+test('random images use hires ×1.3; reusing one in Tạo ảnh restores the default scale', async () => {
+  const { reuseForm, defaults } = await import('./graph')
+  const f = randomForm(cfg, { level: 20 }, seeded(7))
+  expect(f.hires_scale).toBe(1.3)
+  expect(buildPrompt(cfg, f)['8'].inputs.scale_by).toBe(1.3)
+  expect(reuseForm(cfg, f).hires_scale).toBe(defaults(cfg).hires_scale)
+})
+
+test('girl count: picked or random per image, more than one never in a portrait frame', () => {
+  expect(randomForm(cfg, { girls: '2' }, seeded(1)).girls).toBe('2')
+  const any = Array.from({ length: 60 }, (_, i) => randomForm(cfg, { girls: 'random' }, seeded(i + 1)))
+  expect(new Set(any.map((f) => f.girls))).toEqual(new Set(['1', '2', '3']))
+  for (const f of any.filter((f) => f.girls !== '1')) {
+    expect(f.size).not.toBe('portrait')
+    expect(String(f.random_caption)).toMatch(/^[23] cô/)
+  }
+})

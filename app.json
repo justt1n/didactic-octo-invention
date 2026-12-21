@@ -1,0 +1,4205 @@
+{
+  "title": "Tiên Hiệp Studio",
+  "output_prefix": "xianxia_app",
+  "negative_locked": {
+    "target": "5.text",
+    "text": "multiple views, character sheet, reference sheet, turnaround, clone, split screen, collage",
+    "base_target": "64.text"
+  },
+  "reveal": {
+    "tiers": [
+      {
+        "label": "Kín đáo",
+        "to": 12,
+        "tags": "fully clothed, modest, high collar"
+      },
+      {
+        "label": "Chuẩn · hở vai",
+        "to": 24,
+        "tags": "bare shoulders, collarbone, loose collar, alluring gaze, half-closed eyes"
+      },
+      {
+        "label": "Xẻ sâu · xẻ tà",
+        "to": 36,
+        "tags": "deep plunging neckline, cleavage, bare shoulders, high side slit, bare thigh, midriff peek, alluring gaze"
+      },
+      {
+        "label": "Xuyên thấu · hở eo",
+        "to": 48,
+        "tags": "see-through fabric, sheer silk clinging to body, deep plunging neckline, cleavage, sideboob, bare midriff, thigh-high slit, bare thighs, seductive pose"
+      },
+      {
+        "label": "Tuột áo · hở lưng",
+        "to": 60,
+        "tags": "clothes slipping off shoulders, falling robe, underboob, bare legs, translucent fabric clinging to body, sensual pose, bedroom eyes"
+      },
+      {
+        "label": "Gần như thiếu vải",
+        "to": 72,
+        "tags": "barely clothed, revealing outfit, clothes slipping off shoulders, falling robe, underboob, sideboob, bare midriff, bare hips, thigh-high slit, bare legs, wet translucent fabric clinging to body, sensual pose, seductive gaze"
+      }
+    ],
+    "pivot": 20,
+    "max_weight": 1.3,
+    "base_cap": 1.2
+  },
+  "fields": [
+    {
+      "id": "model",
+      "label": "Model",
+      "group": "model",
+      "type": "file",
+      "default": "SemiRealMMv5.safetensors",
+      "targets": [
+        "1.ckpt_name"
+      ],
+      "folder": "checkpoints",
+      "info": "Checkpoint là \"bộ não\" vẽ ảnh: quyết định nét vẽ, gương mặt, màu sắc và những gì vẽ được. Đổi model là đổi hẳn phong cách; cùng seed nhưng model khác sẽ ra người khác. Chỉ dùng được loại SDXL (file ~6–7 GB, .safetensors)."
+    },
+    {
+      "id": "vae",
+      "label": "VAE",
+      "group": "model",
+      "type": "file",
+      "folder": "vae",
+      "default": "",
+      "info": "VAE dịch ảnh từ \"không gian ẩn\" của model ra điểm ảnh thật. Hầu hết model đã kèm VAE (baked), nên để \"Theo model\". Chỉ đổi khi ảnh bị xám, nhợt màu hoặc lốm đốm; phải là VAE cho SDXL."
+    },
+    {
+      "id": "loras",
+      "label": "LoRA",
+      "group": "model",
+      "type": "loras",
+      "default": "[]",
+      "info": "LoRA là \"bản vá\" nhỏ (10–300 MB) gắn lên model để thêm một phong cách, nhân vật, trang phục hay chi tiết mà model gốc chưa giỏi. Độ mạnh 0,6–0,9 là thường dùng; quá 1 dễ vỡ ảnh. Nhiều LoRA có từ kích hoạt (trigger word): ghi từ đó vào mô tả cảnh. Phải là LoRA cho SDXL (cùng họ với model)."
+    },
+    {
+      "id": "sampler",
+      "label": "Sampler",
+      "group": "model",
+      "type": "select",
+      "default": "dpmpp_2m",
+      "hint": "Chỉ áp khi tắt Tăng tốc (chế độ Tối đa); Tăng tốc dùng DDIM cố định",
+      "info": "Sampler là cách model khử nhiễu từng bước để thành ảnh. Mỗi loại cho cảm giác hơi khác: DPM++ 2M ổn định, loại SDE chi tiết hơn nhưng không lặp lại y hệt, Euler a mềm và bay bổng.",
+      "options": [
+        {
+          "value": "dpmpp_2m",
+          "label": "DPM++ 2M (mặc định, ổn định)",
+          "set": {
+            "7.sampler_name": "dpmpp_2m",
+            "9.sampler_name": "dpmpp_2m",
+            "12.sampler_name": "dpmpp_2m",
+            "85.sampler_name": "dpmpp_2m"
+          }
+        },
+        {
+          "value": "dpmpp_2m_sde",
+          "label": "DPM++ 2M SDE (chi tiết, hơi khác mỗi lần)",
+          "set": {
+            "7.sampler_name": "dpmpp_2m_sde",
+            "9.sampler_name": "dpmpp_2m_sde",
+            "12.sampler_name": "dpmpp_2m_sde",
+            "85.sampler_name": "dpmpp_2m_sde"
+          }
+        },
+        {
+          "value": "dpmpp_3m_sde",
+          "label": "DPM++ 3M SDE (mịn, cần nhiều bước)",
+          "set": {
+            "7.sampler_name": "dpmpp_3m_sde",
+            "9.sampler_name": "dpmpp_3m_sde",
+            "12.sampler_name": "dpmpp_3m_sde",
+            "85.sampler_name": "dpmpp_3m_sde"
+          }
+        },
+        {
+          "value": "dpmpp_sde",
+          "label": "DPM++ SDE (chậm gấp đôi, đẹp)",
+          "set": {
+            "7.sampler_name": "dpmpp_sde",
+            "9.sampler_name": "dpmpp_sde",
+            "12.sampler_name": "dpmpp_sde",
+            "85.sampler_name": "dpmpp_sde"
+          }
+        },
+        {
+          "value": "euler_ancestral",
+          "label": "Euler a (mềm, sáng tạo)",
+          "set": {
+            "7.sampler_name": "euler_ancestral",
+            "9.sampler_name": "euler_ancestral",
+            "12.sampler_name": "euler_ancestral",
+            "85.sampler_name": "euler_ancestral"
+          }
+        },
+        {
+          "value": "euler",
+          "label": "Euler (đơn giản, sạch)",
+          "set": {
+            "7.sampler_name": "euler",
+            "9.sampler_name": "euler",
+            "12.sampler_name": "euler",
+            "85.sampler_name": "euler"
+          }
+        },
+        {
+          "value": "uni_pc",
+          "label": "UniPC (nhanh)",
+          "set": {
+            "7.sampler_name": "uni_pc",
+            "9.sampler_name": "uni_pc",
+            "12.sampler_name": "uni_pc",
+            "85.sampler_name": "uni_pc"
+          }
+        }
+      ]
+    },
+    {
+      "id": "scheduler",
+      "label": "Scheduler",
+      "group": "model",
+      "type": "select",
+      "default": "karras",
+      "hint": "Chỉ áp khi tắt Tăng tốc (chế độ Tối đa)",
+      "info": "Scheduler quyết định mỗi bước khử bao nhiêu nhiễu (lịch trình). Karras khử mạnh lúc đầu, tinh chỉnh kỹ lúc cuối: hợp với DPM++. Ít khi cần đổi.",
+      "options": [
+        {
+          "value": "karras",
+          "label": "Karras (mặc định)",
+          "set": {
+            "7.scheduler": "karras",
+            "9.scheduler": "karras",
+            "12.scheduler": "karras",
+            "85.scheduler": "karras"
+          }
+        },
+        {
+          "value": "exponential",
+          "label": "Exponential",
+          "set": {
+            "7.scheduler": "exponential",
+            "9.scheduler": "exponential",
+            "12.scheduler": "exponential",
+            "85.scheduler": "exponential"
+          }
+        },
+        {
+          "value": "sgm_uniform",
+          "label": "SGM uniform",
+          "set": {
+            "7.scheduler": "sgm_uniform",
+            "9.scheduler": "sgm_uniform",
+            "12.scheduler": "sgm_uniform",
+            "85.scheduler": "sgm_uniform"
+          }
+        },
+        {
+          "value": "simple",
+          "label": "Simple",
+          "set": {
+            "7.scheduler": "simple",
+            "9.scheduler": "simple",
+            "12.scheduler": "simple",
+            "85.scheduler": "simple"
+          }
+        },
+        {
+          "value": "normal",
+          "label": "Normal",
+          "set": {
+            "7.scheduler": "normal",
+            "9.scheduler": "normal",
+            "12.scheduler": "normal",
+            "85.scheduler": "normal"
+          }
+        },
+        {
+          "value": "beta",
+          "label": "Beta",
+          "set": {
+            "7.scheduler": "beta",
+            "9.scheduler": "beta",
+            "12.scheduler": "beta",
+            "85.scheduler": "beta"
+          }
+        }
+      ]
+    },
+    {
+      "id": "level",
+      "label": "Độ gợi cảm",
+      "group": "basic",
+      "type": "slider",
+      "min": 1,
+      "max": 120,
+      "step": 1,
+      "default": 20,
+      "hint": "Thang 1–120. Tag của bậc đang chọn sửa ngay bên dưới (danh sách đầy đủ: Cài đặt → Bậc độ gợi cảm). Trên bậc cuối chỉ trọng số tăng, tới trần reveal.max_weight.",
+      "tiers": true,
+      "targets": [
+        "20.value"
+      ],
+      "free": true
+    },
+    {
+      "id": "reveal_gain",
+      "label": "Độ mạnh trọng số",
+      "group": "basic",
+      "type": "slider",
+      "min": 0,
+      "max": 3,
+      "step": 0.05,
+      "default": 0.5,
+      "free": true,
+      "hint": "Trọng số = 1 + (mức − 20) × độ mạnh / 100, trần reveal.max_weight (1.3) để không cháy màu. Lượt bố cục trần reveal.base_cap (1.2).",
+      "targets": [
+        "47.value"
+      ]
+    },
+    {
+      "id": "character",
+      "label": "Nhân vật · style · khuôn mặt",
+      "group": "character",
+      "type": "textarea",
+      "default": "beautiful xianxia cultivator, elegant Chinese facial features, mature female, smirk, parted lips, very long hair, black hair, floating hair, silver crown, hair ornament, hair chain, forehead jewel, earrings, purple gemstone",
+      "hint": "Nét vẽ, gương mặt, tóc, phụ kiện. Trang phục do thanh độ gợi cảm quyết định.",
+      "targets": [
+        "26.value"
+      ]
+    },
+    {
+      "id": "seed",
+      "label": "Seed nhân vật",
+      "group": "character",
+      "type": "seed",
+      "default": 888001,
+      "hint": "Gắn với nhân vật; dùng cho cả bước sửa mặt",
+      "targets": [
+        "12.seed"
+      ],
+      "info": "Seed là số khởi tạo nhiễu ban đầu. Cùng seed + cùng prompt + cùng model = cùng ảnh; đó là cách giữ gương mặt nhân vật ổn định."
+    },
+    {
+      "id": "outfit",
+      "label": "Bộ đồ",
+      "group": "outfit",
+      "type": "textarea",
+      "default": "purple dress, see-through sleeves, wide sleeves, halterneck, silver trim, armlet, waist chain, purple gemstone",
+      "hint": "Kiểu áo, màu, chất liệu, họa tiết, phụ kiện. Độ hở do thanh độ gợi cảm cộng thêm.",
+      "targets": [
+        "29.value"
+      ]
+    },
+    {
+      "id": "scene",
+      "label": "Bối cảnh",
+      "group": "basic",
+      "type": "textarea",
+      "default": "from below, dutch angle, cowboy shot, head tilted back, looking down, night, full moon, cloudy sky, dark, purple theme, moonlight, rim lighting, hand on railing, east asian architecture, pagoda, lantern, cherry blossoms, lake, reflection, mist",
+      "hint": "Nơi chốn, ánh sáng, không khí, góc máy, tư thế",
+      "targets": [
+        "28.value"
+      ]
+    },
+    {
+      "id": "variation",
+      "label": "Biến thể bố cục",
+      "group": "basic",
+      "type": "seed",
+      "lockable": true,
+      "base": "seed",
+      "default": 0,
+      "hint": "0 = bố cục gốc của nhân vật. Mở khoá để mỗi lần tạo ra một bố cục mới.",
+      "targets": [
+        "7.seed",
+        "9.seed",
+        "85.seed"
+      ],
+      "info": "Biến thể bố cục: giữ nguyên nhân vật (seed) nhưng đổi tư thế, góc máy. Cùng số = cùng ảnh."
+    },
+    {
+      "id": "size",
+      "label": "Khung ảnh",
+      "group": "basic",
+      "type": "select",
+      "default": "portrait",
+      "options": [
+        {
+          "value": "portrait",
+          "label": "Dọc 832×1216",
+          "set": {
+            "6.width": 832,
+            "6.height": 1216
+          }
+        },
+        {
+          "value": "square",
+          "label": "Vuông 1024×1024",
+          "set": {
+            "6.width": 1024,
+            "6.height": 1024
+          }
+        },
+        {
+          "value": "landscape",
+          "label": "Ngang 1216×832",
+          "set": {
+            "6.width": 1216,
+            "6.height": 832
+          }
+        },
+        {
+          "value": "wide",
+          "label": "Rộng 1344×768 (16:9)",
+          "set": {
+            "6.width": 1344,
+            "6.height": 768
+          }
+        }
+      ]
+    },
+    {
+      "id": "girls",
+      "label": "Số người",
+      "group": "basic",
+      "type": "select",
+      "default": "1",
+      "hint": "1 cô: khoá đúng một người. 2–3 cô: mô tả họ làm gì với nhau ở ô mô tả chính.",
+      "options": [
+        {
+          "value": "1",
+          "label": "1 cô",
+          "set": {
+            "120.value": "(1girl, solo:1.2)"
+          },
+          "negative": "multiple girls, 2girls, 3girls"
+        },
+        {
+          "value": "2",
+          "label": "2 cô",
+          "set": {
+            "120.value": "(2girls:1.2), multiple girls, interacting"
+          },
+          "negative": "3girls, 4girls, crowd"
+        },
+        {
+          "value": "3",
+          "label": "3 cô",
+          "set": {
+            "120.value": "(3girls:1.2), multiple girls, group, interacting"
+          },
+          "negative": "4girls, 5girls, 6+girls, crowd"
+        }
+      ]
+    },
+    {
+      "id": "steps",
+      "label": "Steps",
+      "group": "advanced",
+      "type": "number",
+      "min": 10,
+      "max": 60,
+      "step": 1,
+      "default": 30,
+      "targets": [
+        "7.steps",
+        "85.steps"
+      ],
+      "info": "Số bước khử nhiễu ở lượt vẽ chính. Nhiều bước hơn thì chi tiết hơn nhưng chậm hơn; quá ~40 thường không đẹp thêm. Khi bật Tăng tốc, app tự dùng 8 bước."
+    },
+    {
+      "id": "cfg",
+      "label": "CFG",
+      "group": "advanced",
+      "type": "slider",
+      "min": 2,
+      "max": 8,
+      "step": 0.5,
+      "default": 5.0,
+      "targets": [
+        "7.cfg",
+        "9.cfg",
+        "12.cfg",
+        "85.cfg"
+      ],
+      "info": "Mức model bám theo prompt. Thấp (2–4): tự nhiên, mềm nhưng dễ lệch mô tả. Cao (6–8): đúng mô tả hơn nhưng gắt, cháy màu. Với Tăng tốc nên giữ 4–5."
+    },
+    {
+      "id": "hires_scale",
+      "label": "Hires phóng to",
+      "group": "advanced",
+      "type": "slider",
+      "min": 1.1,
+      "max": 2,
+      "step": 0.05,
+      "default": 1.5,
+      "targets": [
+        "8.scale_by"
+      ],
+      "info": "Hires fix: vẽ nhỏ trước rồi phóng to và vẽ lại chi tiết. Hệ số này là mức phóng to; 1,5 là cân bằng, 2 rất nét nhưng chậm và tốn bộ nhớ."
+    },
+    {
+      "id": "hires_steps",
+      "label": "Hires steps",
+      "group": "advanced",
+      "type": "number",
+      "min": 6,
+      "max": 40,
+      "step": 1,
+      "default": 20,
+      "hint": "12 nhanh hơn ~40%",
+      "targets": [
+        "9.steps"
+      ],
+      "info": "Số bước của lượt vẽ lại khi phóng to."
+    },
+    {
+      "id": "hires_denoise",
+      "label": "Hires denoise",
+      "group": "advanced",
+      "type": "slider",
+      "min": 0.2,
+      "max": 0.7,
+      "step": 0.01,
+      "default": 0.42,
+      "targets": [
+        "9.denoise"
+      ],
+      "info": "Mức được phép vẽ lại khi phóng to. Thấp (0,3): giữ nguyên ảnh nháp, chỉ làm nét. Cao (0,6): thêm nhiều chi tiết mới nhưng có thể đổi bố cục, sinh thêm người."
+    },
+    {
+      "id": "face_denoise",
+      "label": "Sửa mặt denoise",
+      "group": "advanced",
+      "type": "slider",
+      "min": 0.2,
+      "max": 0.7,
+      "step": 0.01,
+      "default": 0.4,
+      "targets": [
+        "12.denoise"
+      ],
+      "info": "FaceDetailer tự tìm khuôn mặt, phóng to vùng đó và vẽ lại cho nét. Denoise thấp giữ mặt cũ, cao thì vẽ lại nhiều hơn (đẹp hơn nhưng có thể khác người)."
+    },
+    {
+      "id": "negative",
+      "label": "Negative",
+      "group": "advanced",
+      "type": "textarea",
+      "default": "lowres, bad anatomy, worst quality, low quality, normal quality, bad hands, mutated, extra fingers, missing fingers, artifacts, disfigured, jpeg artifacts, signature, watermark, text, logo, blurry, chibi, oily skin, shiny skin, glossy skin, sweaty skin, horror, creepy, scary, gore, guro, blood splatter, bleeding wounds, corpse, zombie, skeleton, rotting flesh, body horror, grotesque, eldritch monster, jump scare",
+      "hint": "Phần chặn vị thành niên và bộ phận nhạy cảm luôn được tự thêm, không sửa được",
+      "targets": [
+        "5.text",
+        "64.text"
+      ],
+      "info": "Negative prompt: những thứ KHÔNG muốn xuất hiện (tay lỗi, chữ, mờ...). Phần chặn nội dung vị thành niên luôn được thêm tự động."
+    },
+    {
+      "id": "draft_image",
+      "label": "Ảnh nháp",
+      "group": "hidden",
+      "type": "text",
+      "default": "",
+      "targets": [
+        "31.image"
+      ]
+    },
+    {
+      "id": "edit_image",
+      "label": "Ảnh cần sửa",
+      "group": "hidden",
+      "type": "text",
+      "default": "",
+      "targets": [
+        "80.image"
+      ]
+    },
+    {
+      "id": "edit_mask",
+      "label": "Vùng tô",
+      "group": "hidden",
+      "type": "text",
+      "default": "",
+      "targets": [
+        "87.image"
+      ]
+    },
+    {
+      "id": "edit_full",
+      "label": "Ảnh gốc (để ghép lại)",
+      "group": "hidden",
+      "type": "text",
+      "default": "",
+      "targets": [
+        "88.image"
+      ]
+    },
+    {
+      "id": "edit_x",
+      "label": "Vị trí vùng cắt x",
+      "group": "hidden",
+      "type": "number",
+      "default": 0,
+      "targets": [
+        "86.x"
+      ]
+    },
+    {
+      "id": "edit_y",
+      "label": "Vị trí vùng cắt y",
+      "group": "hidden",
+      "type": "number",
+      "default": 0,
+      "targets": [
+        "86.y"
+      ]
+    },
+    {
+      "id": "edit_w",
+      "label": "Rộng khi vẽ",
+      "group": "hidden",
+      "type": "number",
+      "default": 1024,
+      "targets": [
+        "89.width",
+        "91.width"
+      ]
+    },
+    {
+      "id": "edit_h",
+      "label": "Cao khi vẽ",
+      "group": "hidden",
+      "type": "number",
+      "default": 1024,
+      "targets": [
+        "89.height",
+        "91.height"
+      ]
+    },
+    {
+      "id": "edit_cw",
+      "label": "Rộng vùng cắt",
+      "group": "hidden",
+      "type": "number",
+      "default": 1024,
+      "targets": [
+        "93.width"
+      ]
+    },
+    {
+      "id": "edit_ch",
+      "label": "Cao vùng cắt",
+      "group": "hidden",
+      "type": "number",
+      "default": 1024,
+      "targets": [
+        "93.height"
+      ]
+    },
+    {
+      "id": "edit_prompt",
+      "label": "Mô tả vùng sửa",
+      "group": "hidden",
+      "type": "textarea",
+      "default": "",
+      "targets": [
+        "82.value"
+      ]
+    },
+    {
+      "id": "edit_denoise",
+      "label": "Mức sửa",
+      "group": "hidden",
+      "type": "slider",
+      "default": 0.7,
+      "min": 0.3,
+      "max": 1,
+      "step": 0.05,
+      "targets": [
+        "85.denoise"
+      ]
+    }
+  ],
+  "toggles": [
+    {
+      "id": "hires",
+      "label": "Hires fix ×1.5",
+      "hint": "Sửa giải phẫu, +4–5 phút",
+      "default": true,
+      "off": {
+        "rewire": {
+          "10.samples": [
+            "7",
+            0
+          ]
+        },
+        "remove": [
+          "8",
+          "9"
+        ]
+      }
+    },
+    {
+      "id": "face",
+      "label": "Sửa mặt (FaceDetailer)",
+      "hint": "Tự tìm mặt và vẽ lại, +1,5 phút",
+      "default": true,
+      "off": {
+        "rewire": {
+          "13.images": [
+            "10",
+            0
+          ]
+        },
+        "remove": [
+          "11",
+          "12"
+        ]
+      }
+    },
+    {
+      "id": "turbo",
+      "label": "Tăng tốc (LoRA)",
+      "hint": "Hyper-SDXL 8 bước thay vì 30, nhanh ~3,5 lần",
+      "default": true,
+      "on": {
+        "set": {
+          "7.steps": 8,
+          "9.steps": 6,
+          "12.steps": 8,
+          "7.sampler_name": "ddim",
+          "7.scheduler": "sgm_uniform",
+          "9.sampler_name": "ddim",
+          "9.scheduler": "sgm_uniform",
+          "12.sampler_name": "ddim",
+          "12.scheduler": "sgm_uniform",
+          "85.steps": 8,
+          "85.sampler_name": "ddim",
+          "85.scheduler": "sgm_uniform"
+        }
+      },
+      "off": {
+        "bypass": {
+          "40": "model"
+        }
+      }
+    },
+    {
+      "id": "draft",
+      "label": "Hoàn thiện từ ảnh nháp",
+      "hidden": true,
+      "default": true,
+      "requires": "draft_image",
+      "on": {
+        "set": {
+          "8.samples": [
+            "32",
+            0
+          ]
+        },
+        "remove": [
+          "7",
+          "60",
+          "61",
+          "62",
+          "63",
+          "64"
+        ]
+      },
+      "off": {
+        "remove": [
+          "31",
+          "32"
+        ]
+      }
+    },
+    {
+      "id": "edit",
+      "label": "Sửa vùng tô",
+      "hidden": true,
+      "default": true,
+      "requires": "edit_image",
+      "on": {
+        "set": {
+          "4.text": [
+            "83",
+            0
+          ],
+          "10.samples": [
+            "85",
+            0
+          ],
+          "13.images": [
+            "86",
+            0
+          ]
+        },
+        "remove": [
+          "6",
+          "7",
+          "8",
+          "9",
+          "11",
+          "12",
+          "31",
+          "32",
+          "60",
+          "61",
+          "62",
+          "63",
+          "64"
+        ]
+      },
+      "off": {
+        "remove": [
+          "80",
+          "81",
+          "82",
+          "83",
+          "84",
+          "85",
+          "86",
+          "87",
+          "88",
+          "89",
+          "90",
+          "91",
+          "92",
+          "93",
+          "94",
+          "95",
+          "96"
+        ]
+      }
+    },
+    {
+      "id": "edit_ctx",
+      "label": "Sửa ảnh: dùng prompt gốc",
+      "hidden": true,
+      "default": true,
+      "on": {
+        "remove": [
+          "94"
+        ]
+      },
+      "off": {
+        "rewire": {
+          "83.values.b": [
+            "94",
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": "candid",
+      "label": "Không nhìn ống kính",
+      "hidden": true,
+      "default": false,
+      "hint": "Sửa mặt không ép nhìn vào ống kính",
+      "on": {
+        "set": {
+          "30.f_string": "masterpiece, best quality, semi-realistic, mature female, adult woman, detailed face, (beautiful detailed eyes:1.2), sharp focus, glossy eyes, eye reflection, catchlight, long eyelashes, eyeliner, glossy lips, {a}"
+        }
+      },
+      "off": {}
+    },
+    {
+      "id": "reveal",
+      "label": "Thêm tag độ hở",
+      "hint": "Tắt: prompt chỉ gồm những gì bạn chọn và gõ, không thêm tag của bậc độ hở",
+      "hidden": true,
+      "default": true,
+      "off": {
+        "rewire": {
+          "67.f_string": "{a}",
+          "62.f_string": "{a}"
+        }
+      }
+    }
+  ],
+  "modes": [
+    {
+      "id": "fast",
+      "label": "Nháp",
+      "hint": "~1 phút",
+      "toggles": {
+        "turbo": true,
+        "hires": false,
+        "face": true
+      }
+    },
+    {
+      "id": "hq",
+      "label": "Hoàn thiện",
+      "hint": "~2,5 phút",
+      "toggles": {
+        "turbo": true,
+        "hires": true,
+        "face": true
+      }
+    },
+    {
+      "id": "max",
+      "label": "Tối đa",
+      "hint": "~6–7 phút",
+      "toggles": {
+        "turbo": false,
+        "hires": true,
+        "face": true
+      }
+    }
+  ],
+  "workflow": {
+    "20": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 20
+      }
+    },
+    "21": {
+      "class_type": "ComfyMathExpression",
+      "inputs": {
+        "values.a": [
+          "20",
+          0
+        ],
+        "expression": "int(a > 12) + int(a > 24) + int(a > 36) + int(a > 48) + int(a > 60)"
+      }
+    },
+    "22": {
+      "class_type": "ComfyMathExpression",
+      "inputs": {
+        "values.a": [
+          "20",
+          0
+        ],
+        "values.b": [
+          "47",
+          0
+        ],
+        "expression": "round(min(1.3, max(0.1, 1 + (a - 20) * b / 100)), 2)"
+      }
+    },
+    "23": {
+      "class_type": "ImpactStringSelector",
+      "inputs": {
+        "strings": "fully clothed, modest, high collar\nbare shoulders, collarbone, loose collar, alluring gaze, half-closed eyes\ndeep plunging neckline, cleavage, bare shoulders, high side slit, bare thigh, midriff peek, alluring gaze\nsee-through fabric, sheer silk clinging to body, deep plunging neckline, cleavage, sideboob, bare midriff, thigh-high slit, bare thighs, seductive pose\nclothes slipping off shoulders, falling robe, underboob, bare legs, translucent fabric clinging to body, sensual pose, bedroom eyes\nbarely clothed, revealing outfit, clothes slipping off shoulders, falling robe, underboob, sideboob, bare midriff, bare hips, thigh-high slit, bare legs, wet translucent fabric clinging to body, sensual pose, seductive gaze",
+        "multiline": false,
+        "select": [
+          "21",
+          1
+        ]
+      }
+    },
+    "26": {
+      "class_type": "PrimitiveStringMultiline",
+      "inputs": {
+        "value": "beautiful xianxia cultivator, elegant Chinese facial features, mature female, smirk, parted lips, very long hair, black hair, floating hair, silver crown, hair ornament, hair chain, forehead jewel, earrings, purple gemstone"
+      }
+    },
+    "28": {
+      "class_type": "PrimitiveStringMultiline",
+      "inputs": {
+        "value": "from below, dutch angle, cowboy shot, head tilted back, looking down, night, full moon, cloudy sky, dark, purple theme, moonlight, rim lighting, hand on railing, east asian architecture, pagoda, lantern, cherry blossoms, lake, reflection, mist"
+      }
+    },
+    "27": {
+      "class_type": "StringFormat",
+      "inputs": {
+        "values.a": [
+          "23",
+          0
+        ],
+        "values.b": [
+          "22",
+          0
+        ],
+        "f_string": "({a}:{b})"
+      }
+    },
+    "25": {
+      "class_type": "StringFormat",
+      "inputs": {
+        "values.a": [
+          "26",
+          0
+        ],
+        "values.b": [
+          "29",
+          0
+        ],
+        "values.d": [
+          "28",
+          0
+        ],
+        "f_string": "masterpiece, newest, absurdres, best quality, amazing quality, very aesthetic, semi-realistic, {c}, mature female, adult woman, {b}, {d}, {a}",
+        "values.c": [
+          "120",
+          0
+        ]
+      }
+    },
+    "1": {
+      "class_type": "CheckpointLoaderSimple",
+      "inputs": {
+        "ckpt_name": "SemiRealMMv5.safetensors"
+      }
+    },
+    "4": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "clip": [
+          "1",
+          1
+        ],
+        "text": [
+          "67",
+          0
+        ]
+      }
+    },
+    "5": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "clip": [
+          "1",
+          1
+        ],
+        "text": "lowres, bad anatomy, worst quality, low quality, normal quality, bad hands, mutated, extra fingers, missing fingers, artifacts, disfigured, jpeg artifacts, signature, watermark, text, logo, blurry, chibi"
+      }
+    },
+    "6": {
+      "class_type": "EmptyLatentImage",
+      "inputs": {
+        "width": 832,
+        "height": 1216,
+        "batch_size": 1
+      }
+    },
+    "7": {
+      "class_type": "KSampler",
+      "inputs": {
+        "model": [
+          "40",
+          0
+        ],
+        "positive": [
+          "63",
+          0
+        ],
+        "negative": [
+          "64",
+          0
+        ],
+        "latent_image": [
+          "6",
+          0
+        ],
+        "seed": 888001,
+        "steps": 30,
+        "cfg": 5.0,
+        "sampler_name": "dpmpp_2m",
+        "scheduler": "karras",
+        "denoise": 1.0
+      }
+    },
+    "8": {
+      "class_type": "LatentUpscaleBy",
+      "inputs": {
+        "samples": [
+          "7",
+          0
+        ],
+        "upscale_method": "nearest-exact",
+        "scale_by": 1.5
+      }
+    },
+    "9": {
+      "class_type": "KSampler",
+      "inputs": {
+        "model": [
+          "40",
+          0
+        ],
+        "positive": [
+          "4",
+          0
+        ],
+        "negative": [
+          "5",
+          0
+        ],
+        "latent_image": [
+          "8",
+          0
+        ],
+        "seed": 888001,
+        "steps": 20,
+        "cfg": 5.0,
+        "sampler_name": "dpmpp_2m",
+        "scheduler": "karras",
+        "denoise": 0.42
+      }
+    },
+    "10": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "9",
+          0
+        ],
+        "vae": [
+          "1",
+          2
+        ]
+      }
+    },
+    "11": {
+      "class_type": "UltralyticsDetectorProvider",
+      "inputs": {
+        "model_name": "bbox/face_yolov8m.pt"
+      }
+    },
+    "12": {
+      "class_type": "FaceDetailer",
+      "inputs": {
+        "image": [
+          "10",
+          0
+        ],
+        "model": [
+          "40",
+          0
+        ],
+        "clip": [
+          "1",
+          1
+        ],
+        "vae": [
+          "1",
+          2
+        ],
+        "positive": [
+          "4",
+          0
+        ],
+        "negative": [
+          "5",
+          0
+        ],
+        "bbox_detector": [
+          "11",
+          0
+        ],
+        "guide_size": 1024,
+        "guide_size_for": true,
+        "max_size": 1024,
+        "seed": 888001,
+        "steps": 20,
+        "cfg": 5.0,
+        "sampler_name": "dpmpp_2m",
+        "scheduler": "karras",
+        "denoise": 0.4,
+        "feather": 5,
+        "noise_mask": true,
+        "force_inpaint": true,
+        "bbox_threshold": 0.5,
+        "bbox_dilation": 10,
+        "bbox_crop_factor": 2.0,
+        "sam_detection_hint": "center-1",
+        "sam_dilation": 0,
+        "sam_threshold": 0.93,
+        "sam_bbox_expansion": 0,
+        "sam_mask_hint_threshold": 0.7,
+        "sam_mask_hint_use_negative": "False",
+        "drop_size": 10,
+        "wildcard": [
+          "30",
+          0
+        ],
+        "cycle": 1
+      }
+    },
+    "13": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "images": [
+          "12",
+          0
+        ],
+        "filename_prefix": "xianxia_app"
+      }
+    },
+    "29": {
+      "class_type": "PrimitiveStringMultiline",
+      "inputs": {
+        "value": "purple dress, see-through sleeves, wide sleeves, halterneck, silver trim, armlet, waist chain, purple gemstone"
+      }
+    },
+    "40": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "model": [
+          "1",
+          0
+        ],
+        "lora_name": "Hyper-SDXL-8steps-CFG-lora.safetensors",
+        "strength_model": 1.0
+      }
+    },
+    "30": {
+      "class_type": "StringFormat",
+      "inputs": {
+        "values.a": [
+          "26",
+          0
+        ],
+        "f_string": "masterpiece, best quality, semi-realistic, mature female, adult woman, detailed face, (beautiful detailed eyes:1.2), sharp focus, glossy eyes, eye reflection, catchlight, long eyelashes, eyeliner, seductive gaze, looking at viewer, glossy lips, {a}"
+      }
+    },
+    "31": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      }
+    },
+    "32": {
+      "class_type": "VAEEncode",
+      "inputs": {
+        "pixels": [
+          "31",
+          0
+        ],
+        "vae": [
+          "1",
+          2
+        ]
+      }
+    },
+    "47": {
+      "class_type": "PrimitiveFloat",
+      "inputs": {
+        "value": 0.5
+      },
+      "_meta": {
+        "title": "Độ mạnh trọng số độ hở"
+      }
+    },
+    "67": {
+      "class_type": "StringFormat",
+      "inputs": {
+        "values.a": [
+          "25",
+          0
+        ],
+        "values.b": [
+          "27",
+          0
+        ],
+        "f_string": "{b}, {a}"
+      },
+      "_meta": {
+        "title": "Prompt đầy đủ (hires, sửa mặt)"
+      }
+    },
+    "60": {
+      "class_type": "ComfyMathExpression",
+      "inputs": {
+        "values.a": [
+          "22",
+          0
+        ],
+        "expression": "min(a, 1.2)"
+      },
+      "_meta": {
+        "title": "Trọng số độ hở lượt đầu (giới hạn)"
+      }
+    },
+    "61": {
+      "class_type": "StringFormat",
+      "inputs": {
+        "values.a": [
+          "23",
+          0
+        ],
+        "values.b": [
+          "60",
+          0
+        ],
+        "f_string": "({a}:{b})"
+      }
+    },
+    "62": {
+      "class_type": "StringFormat",
+      "inputs": {
+        "values.a": [
+          "25",
+          0
+        ],
+        "values.b": [
+          "61",
+          0
+        ],
+        "f_string": "{b}, {a}"
+      },
+      "_meta": {
+        "title": "Prompt lượt đầu (bố cục)"
+      }
+    },
+    "63": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "clip": [
+          "1",
+          1
+        ],
+        "text": [
+          "62",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Positive lượt đầu"
+      }
+    },
+    "64": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "clip": [
+          "1",
+          1
+        ],
+        "text": ""
+      },
+      "_meta": {
+        "title": "Negative lượt đầu"
+      }
+    },
+    "80": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      }
+    },
+    "81": {
+      "class_type": "GrowMask",
+      "inputs": {
+        "mask": [
+          "87",
+          0
+        ],
+        "expand": 16,
+        "tapered_corners": true
+      }
+    },
+    "82": {
+      "class_type": "PrimitiveStringMultiline",
+      "inputs": {
+        "value": ""
+      }
+    },
+    "83": {
+      "class_type": "StringFormat",
+      "inputs": {
+        "values.a": [
+          "82",
+          0
+        ],
+        "values.b": [
+          "67",
+          0
+        ],
+        "f_string": "{a}, {b}"
+      }
+    },
+    "84": {
+      "class_type": "InpaintModelConditioning",
+      "inputs": {
+        "positive": [
+          "4",
+          0
+        ],
+        "negative": [
+          "5",
+          0
+        ],
+        "vae": [
+          "1",
+          2
+        ],
+        "pixels": [
+          "89",
+          0
+        ],
+        "mask": [
+          "92",
+          0
+        ],
+        "noise_mask": true
+      }
+    },
+    "85": {
+      "class_type": "KSampler",
+      "inputs": {
+        "model": [
+          "40",
+          0
+        ],
+        "positive": [
+          "84",
+          0
+        ],
+        "negative": [
+          "84",
+          1
+        ],
+        "latent_image": [
+          "84",
+          2
+        ],
+        "seed": 888001,
+        "steps": 30,
+        "cfg": 5.0,
+        "sampler_name": "dpmpp_2m",
+        "scheduler": "karras",
+        "denoise": 0.7
+      }
+    },
+    "86": {
+      "class_type": "ImageCompositeMasked",
+      "inputs": {
+        "destination": [
+          "88",
+          0
+        ],
+        "source": [
+          "93",
+          0
+        ],
+        "x": 0,
+        "y": 0,
+        "resize_source": false,
+        "mask": [
+          "96",
+          0
+        ]
+      }
+    },
+    "87": {
+      "class_type": "LoadImageMask",
+      "inputs": {
+        "image": "",
+        "channel": "red"
+      }
+    },
+    "88": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      }
+    },
+    "89": {
+      "class_type": "ImageScale",
+      "inputs": {
+        "image": [
+          "80",
+          0
+        ],
+        "upscale_method": "lanczos",
+        "width": 1024,
+        "height": 1024,
+        "crop": "disabled"
+      }
+    },
+    "90": {
+      "class_type": "MaskToImage",
+      "inputs": {
+        "mask": [
+          "81",
+          0
+        ]
+      }
+    },
+    "91": {
+      "class_type": "ImageScale",
+      "inputs": {
+        "image": [
+          "90",
+          0
+        ],
+        "upscale_method": "bilinear",
+        "width": 1024,
+        "height": 1024,
+        "crop": "disabled"
+      }
+    },
+    "92": {
+      "class_type": "ImageToMask",
+      "inputs": {
+        "image": [
+          "91",
+          0
+        ],
+        "channel": "red"
+      }
+    },
+    "93": {
+      "class_type": "ImageScale",
+      "inputs": {
+        "image": [
+          "10",
+          0
+        ],
+        "upscale_method": "lanczos",
+        "width": 1024,
+        "height": 1024,
+        "crop": "disabled"
+      }
+    },
+    "94": {
+      "class_type": "PrimitiveStringMultiline",
+      "inputs": {
+        "value": "masterpiece, best quality, very aesthetic, semi-realistic, 2.5d cg illustration, cinematic lighting, ultra detailed, intricate details, sharp focus, mature female, adult woman"
+      }
+    },
+    "95": {
+      "class_type": "ImageBlur",
+      "inputs": {
+        "image": [
+          "90",
+          0
+        ],
+        "blur_radius": 10,
+        "sigma": 4.0
+      }
+    },
+    "96": {
+      "class_type": "ImageToMask",
+      "inputs": {
+        "image": [
+          "95",
+          0
+        ],
+        "channel": "red"
+      }
+    },
+    "120": {
+      "class_type": "PrimitiveStringMultiline",
+      "inputs": {
+        "value": "(1girl, solo:1.2)"
+      },
+      "_meta": {
+        "title": "Số người (field girls)"
+      }
+    }
+  },
+  "stages": {
+    "7": "Tạo ảnh",
+    "9": "Hires fix",
+    "12": "Sửa mặt",
+    "85": "Sửa vùng tô",
+    "112": "Phóng to (ESRGAN)",
+    "115": "Thêm chi tiết"
+  },
+  "steps": {
+    "character": {
+      "label": "1. Nhân vật",
+      "candidates": 4,
+      "values": {
+        "scene": "upper body portrait, face focus, looking at viewer, simple background, soft light",
+        "outfit": "simple white hanfu",
+        "level": 5,
+        "variation": 0,
+        "size": "portrait"
+      },
+      "toggles": {
+        "hires": false,
+        "face": true,
+        "turbo": true,
+        "candid": false
+      }
+    },
+    "wardrobe": {
+      "label": "2. Tủ đồ",
+      "values": {
+        "scene": "full body, standing, three-quarter view, body slightly turned, contrapposto, hand on hip, facing viewer, looking at viewer, simple background, soft light",
+        "variation": 0,
+        "size": "portrait"
+      },
+      "toggles": {
+        "hires": false,
+        "face": true,
+        "turbo": true,
+        "candid": false
+      }
+    },
+    "scene": {
+      "label": "3. Phối cảnh",
+      "values": {},
+      "toggles": {
+        "candid": false
+      }
+    }
+  },
+  "builders": {
+    "character": {
+      "target": "character",
+      "base": "beautiful xianxia cultivator, elegant Chinese facial features",
+      "attrs": [
+        {
+          "id": "style",
+          "label": "Nét vẽ",
+          "options": [
+            {
+              "id": "cinematic",
+              "label": "CG điện ảnh 2.5D",
+              "tags": "semi-realistic, 2.5d cg illustration, cinematic lighting, ultra detailed, intricate details"
+            },
+            {
+              "id": "manhua",
+              "label": "Manhua bán thực",
+              "tags": "semi-realistic, chinese manhua style, detailed shading"
+            },
+            {
+              "id": "anime",
+              "label": "Anime",
+              "tags": "anime style, cel shading, clean lineart"
+            },
+            {
+              "id": "ink",
+              "label": "Thuỷ mặc",
+              "tags": "ink wash painting style, watercolor, soft brush strokes"
+            },
+            {
+              "id": "painterly",
+              "label": "Tranh sơn",
+              "tags": "painterly, digital painting, soft lighting"
+            },
+            {
+              "id": "donghua",
+              "label": "Donghua 3D",
+              "tags": "3d donghua style, chinese 3d animation, soft render"
+            },
+            {
+              "id": "gongbi",
+              "label": "Công bút",
+              "tags": "gongbi painting style, fine brush lines, traditional chinese painting"
+            },
+            {
+              "id": "webtoon",
+              "label": "Webtoon màu",
+              "tags": "webtoon style, vibrant colors, sharp lineart"
+            },
+            {
+              "id": "dark",
+              "label": "U tối",
+              "tags": "dark fantasy style, dramatic contrast, moody colors"
+            }
+          ]
+        },
+        {
+          "id": "vibe",
+          "label": "Khí chất",
+          "options": [
+            {
+              "id": "cold",
+              "label": "Lạnh lùng",
+              "tags": "cold elegant expression, aloof"
+            },
+            {
+              "id": "gentle",
+              "label": "Dịu dàng",
+              "tags": "gentle smile, soft expression"
+            },
+            {
+              "id": "seductive",
+              "label": "Quyến rũ",
+              "tags": "seductive smile, alluring gaze"
+            },
+            {
+              "id": "demonic",
+              "label": "Ma mị",
+              "tags": "demonic aura, sly smile"
+            },
+            {
+              "id": "heroic",
+              "label": "Anh khí",
+              "tags": "heroic, determined expression"
+            },
+            {
+              "id": "playful",
+              "label": "Tinh nghịch",
+              "tags": "playful smile, mischievous"
+            },
+            {
+              "id": "shy",
+              "label": "E thẹn",
+              "tags": "shy, blushing, averted gaze"
+            },
+            {
+              "id": "proud",
+              "label": "Kiêu kỳ",
+              "tags": "proud, haughty expression, looking down"
+            },
+            {
+              "id": "melancholy",
+              "label": "U buồn",
+              "tags": "melancholic expression, teary eyes"
+            },
+            {
+              "id": "serene",
+              "label": "Thanh tịnh",
+              "tags": "serene expression, calm eyes, meditative"
+            },
+            {
+              "id": "fierce",
+              "label": "Sát khí",
+              "tags": "fierce glare, killing intent"
+            }
+          ]
+        },
+        {
+          "id": "expression",
+          "label": "Biểu cảm",
+          "options": [
+            {
+              "id": "smile",
+              "label": "Mỉm cười",
+              "tags": "light smile"
+            },
+            {
+              "id": "lip_bite",
+              "label": "Cắn môi",
+              "tags": "biting lip"
+            },
+            {
+              "id": "parted",
+              "label": "Hé môi",
+              "tags": "parted lips"
+            },
+            {
+              "id": "wink",
+              "label": "Nháy mắt",
+              "tags": "winking"
+            },
+            {
+              "id": "pout",
+              "label": "Phụng phịu",
+              "tags": "pout"
+            },
+            {
+              "id": "smirk",
+              "label": "Nhếch mép",
+              "tags": "smirk"
+            },
+            {
+              "id": "closed",
+              "label": "Nhắm mắt",
+              "tags": "closed eyes"
+            },
+            {
+              "id": "tearful",
+              "label": "Rưng rưng",
+              "tags": "tearful eyes"
+            },
+            {
+              "id": "tongue",
+              "label": "Lè lưỡi",
+              "tags": "tongue out, playful"
+            }
+          ]
+        },
+        {
+          "id": "age",
+          "label": "Độ tuổi",
+          "hint": "Luôn là người trưởng thành",
+          "options": [
+            {
+              "id": "young",
+              "label": "Thiếu nữ trưởng thành",
+              "tags": "young adult woman"
+            },
+            {
+              "id": "mature",
+              "label": "Chín chắn",
+              "tags": "mature woman, elegant maturity"
+            }
+          ]
+        },
+        {
+          "id": "race",
+          "label": "Chủng tộc",
+          "options": [
+            {
+              "id": "human",
+              "label": "Người",
+              "tags": "human"
+            },
+            {
+              "id": "fox",
+              "label": "Hồ yêu",
+              "tags": "fox ears, fox tail, kitsune"
+            },
+            {
+              "id": "ninetails",
+              "label": "Cửu vĩ hồ",
+              "tags": "nine tails, fox ears, kitsune"
+            },
+            {
+              "id": "dragon",
+              "label": "Long nữ",
+              "tags": "dragon horns, dragon tail, scales on cheeks"
+            },
+            {
+              "id": "snake",
+              "label": "Xà yêu",
+              "tags": "snake eyes, slit pupils, scales"
+            },
+            {
+              "id": "demon",
+              "label": "Ma tộc",
+              "tags": "demon horns, dark aura"
+            },
+            {
+              "id": "celestial",
+              "label": "Thiên nữ",
+              "tags": "celestial maiden, halo of light"
+            },
+            {
+              "id": "ghost",
+              "label": "Quỷ hồn",
+              "tags": "ghostly pale skin, translucent aura"
+            },
+            {
+              "id": "elf",
+              "label": "Tai nhọn",
+              "tags": "pointy ears"
+            },
+            {
+              "id": "phoenix",
+              "label": "Phượng tộc",
+              "tags": "phoenix feathers in hair, fiery aura"
+            },
+            {
+              "id": "rabbit",
+              "label": "Thỏ ngọc",
+              "tags": "rabbit ears, jade rabbit spirit"
+            }
+          ]
+        },
+        {
+          "id": "eyes",
+          "label": "Màu mắt",
+          "options": [
+            {
+              "id": "black",
+              "label": "Đen",
+              "tags": "black eyes"
+            },
+            {
+              "id": "brown",
+              "label": "Nâu",
+              "tags": "brown eyes"
+            },
+            {
+              "id": "purple",
+              "label": "Tím",
+              "tags": "purple eyes"
+            },
+            {
+              "id": "red",
+              "label": "Đỏ",
+              "tags": "red eyes"
+            },
+            {
+              "id": "gold",
+              "label": "Vàng kim",
+              "tags": "golden eyes"
+            },
+            {
+              "id": "blue",
+              "label": "Lam",
+              "tags": "blue eyes"
+            },
+            {
+              "id": "green",
+              "label": "Lục bảo",
+              "tags": "green eyes"
+            },
+            {
+              "id": "silver",
+              "label": "Bạc",
+              "tags": "silver eyes"
+            },
+            {
+              "id": "hetero",
+              "label": "Hai màu",
+              "tags": "heterochromia"
+            },
+            {
+              "id": "pink",
+              "label": "Hồng",
+              "tags": "pink eyes"
+            }
+          ]
+        },
+        {
+          "id": "eyeshape",
+          "label": "Dáng mắt",
+          "pro": true,
+          "options": [
+            {
+              "id": "phoenix",
+              "label": "Phượng nhãn",
+              "tags": "phoenix eyes, sharp eyes"
+            },
+            {
+              "id": "peach",
+              "label": "Đào hoa",
+              "tags": "almond eyes, droopy eyes"
+            },
+            {
+              "id": "round",
+              "label": "Tròn to",
+              "tags": "large round eyes"
+            },
+            {
+              "id": "fox",
+              "label": "Hồ ly",
+              "tags": "fox eyes, upturned eyes"
+            },
+            {
+              "id": "sleepy",
+              "label": "Lim dim",
+              "tags": "half-closed eyes, sleepy eyes"
+            },
+            {
+              "id": "sharp",
+              "label": "Sắc lạnh",
+              "tags": "narrow sharp eyes"
+            }
+          ]
+        },
+        {
+          "id": "makeup",
+          "label": "Trang điểm",
+          "multi": true,
+          "options": [
+            {
+              "id": "red_lips",
+              "label": "Môi đỏ",
+              "tags": "red lips"
+            },
+            {
+              "id": "eyeliner",
+              "label": "Kẻ mắt đỏ",
+              "tags": "red eyeliner"
+            },
+            {
+              "id": "huadian",
+              "label": "Hoa điền",
+              "tags": "forehead mark, huadian"
+            },
+            {
+              "id": "blush",
+              "label": "Má hồng",
+              "tags": "blush"
+            },
+            {
+              "id": "mole",
+              "label": "Nốt ruồi lệ",
+              "tags": "mole under eye"
+            },
+            {
+              "id": "gold_mark",
+              "label": "Ấn kim",
+              "tags": "golden forehead sigil"
+            },
+            {
+              "id": "dark_lips",
+              "label": "Môi thẫm",
+              "tags": "dark lipstick"
+            },
+            {
+              "id": "glitter",
+              "label": "Nhũ mắt",
+              "tags": "glitter eyeshadow"
+            }
+          ]
+        },
+        {
+          "id": "haircolor",
+          "label": "Màu tóc",
+          "options": [
+            {
+              "id": "black",
+              "label": "Đen",
+              "tags": "black hair"
+            },
+            {
+              "id": "silver",
+              "label": "Bạc",
+              "tags": "silver hair"
+            },
+            {
+              "id": "white",
+              "label": "Trắng",
+              "tags": "white hair"
+            },
+            {
+              "id": "red",
+              "label": "Đỏ",
+              "tags": "red hair"
+            },
+            {
+              "id": "brown",
+              "label": "Nâu",
+              "tags": "brown hair"
+            },
+            {
+              "id": "blue",
+              "label": "Lam",
+              "tags": "blue hair"
+            },
+            {
+              "id": "purple",
+              "label": "Tím",
+              "tags": "purple hair"
+            },
+            {
+              "id": "pink",
+              "label": "Hồng",
+              "tags": "pink hair"
+            },
+            {
+              "id": "gold",
+              "label": "Vàng kim",
+              "tags": "golden hair"
+            },
+            {
+              "id": "gradient",
+              "label": "Ombre",
+              "tags": "gradient hair, two-tone hair"
+            },
+            {
+              "id": "green",
+              "label": "Lục",
+              "tags": "dark green hair"
+            }
+          ]
+        },
+        {
+          "id": "hairlen",
+          "label": "Độ dài tóc",
+          "options": [
+            {
+              "id": "verylong",
+              "label": "Rất dài",
+              "tags": "very long hair, flowing hair"
+            },
+            {
+              "id": "long",
+              "label": "Dài",
+              "tags": "long hair"
+            },
+            {
+              "id": "shoulder",
+              "label": "Ngang vai",
+              "tags": "shoulder-length hair"
+            },
+            {
+              "id": "absurd",
+              "label": "Chạm đất",
+              "tags": "absurdly long hair"
+            },
+            {
+              "id": "short",
+              "label": "Ngắn",
+              "tags": "short hair"
+            }
+          ]
+        },
+        {
+          "id": "hairstyle",
+          "label": "Kiểu tóc",
+          "options": [
+            {
+              "id": "down",
+              "label": "Xoã",
+              "tags": "hair down"
+            },
+            {
+              "id": "bun",
+              "label": "Búi cao",
+              "tags": "hair bun, updo"
+            },
+            {
+              "id": "half",
+              "label": "Nửa búi",
+              "tags": "half updo"
+            },
+            {
+              "id": "braid",
+              "label": "Tết",
+              "tags": "braided hair"
+            },
+            {
+              "id": "ponytail",
+              "label": "Đuôi ngựa",
+              "tags": "high ponytail"
+            },
+            {
+              "id": "twin",
+              "label": "Hai búi",
+              "tags": "double bun"
+            },
+            {
+              "id": "twintails",
+              "label": "Hai bím",
+              "tags": "twintails"
+            },
+            {
+              "id": "sidelock",
+              "label": "Tóc mai dài",
+              "tags": "long sidelocks"
+            },
+            {
+              "id": "wet",
+              "label": "Tóc ướt",
+              "tags": "wet hair"
+            },
+            {
+              "id": "messy",
+              "label": "Rối nhẹ",
+              "tags": "messy hair, loose strands"
+            },
+            {
+              "id": "bangs",
+              "label": "Mái bằng",
+              "tags": "blunt bangs"
+            },
+            {
+              "id": "side",
+              "label": "Rẽ ngôi lệch",
+              "tags": "side-swept bangs"
+            }
+          ]
+        },
+        {
+          "id": "figure",
+          "label": "Dáng người",
+          "options": [
+            {
+              "id": "slender",
+              "label": "Mảnh mai",
+              "tags": "slender"
+            },
+            {
+              "id": "balanced",
+              "label": "Cân đối",
+              "tags": "well-proportioned body"
+            },
+            {
+              "id": "hourglass",
+              "label": "Đồng hồ cát",
+              "tags": "hourglass figure, curvy"
+            },
+            {
+              "id": "curvy",
+              "label": "Đầy đặn",
+              "tags": "curvy, voluptuous"
+            },
+            {
+              "id": "athletic",
+              "label": "Săn chắc",
+              "tags": "athletic body, toned"
+            },
+            {
+              "id": "willowy",
+              "label": "Liễu yếu",
+              "tags": "willowy, delicate frame"
+            }
+          ]
+        },
+        {
+          "id": "bust",
+          "label": "Vòng 1",
+          "options": [
+            {
+              "id": "small",
+              "label": "Nhỏ",
+              "tags": "small breasts"
+            },
+            {
+              "id": "medium",
+              "label": "Vừa",
+              "tags": "medium breasts"
+            },
+            {
+              "id": "large",
+              "label": "Đầy đặn",
+              "tags": "large breasts"
+            },
+            {
+              "id": "huge",
+              "label": "Rất đầy đặn",
+              "tags": "huge breasts"
+            },
+            {
+              "id": "gigantic",
+              "label": "Cực đại",
+              "tags": "gigantic breasts"
+            }
+          ]
+        },
+        {
+          "id": "waist",
+          "label": "Vòng 2",
+          "options": [
+            {
+              "id": "narrow",
+              "label": "Rất thon",
+              "tags": "narrow waist, slim waist"
+            },
+            {
+              "id": "slim",
+              "label": "Thon",
+              "tags": "slim waist"
+            },
+            {
+              "id": "natural",
+              "label": "Tự nhiên",
+              "tags": "natural waist"
+            }
+          ]
+        },
+        {
+          "id": "hips",
+          "label": "Vòng 3",
+          "options": [
+            {
+              "id": "slim",
+              "label": "Gọn",
+              "tags": "slim hips"
+            },
+            {
+              "id": "balanced",
+              "label": "Cân đối",
+              "tags": "rounded hips"
+            },
+            {
+              "id": "wide",
+              "label": "Nở",
+              "tags": "wide hips"
+            },
+            {
+              "id": "verywide",
+              "label": "Rất nở",
+              "tags": "wide hips, thick thighs"
+            },
+            {
+              "id": "thick",
+              "label": "Đùi to",
+              "tags": "thick thighs, wide hips"
+            }
+          ]
+        },
+        {
+          "id": "height",
+          "label": "Chiều cao",
+          "pro": true,
+          "options": [
+            {
+              "id": "tall",
+              "label": "Cao ráo",
+              "tags": "tall, long legs"
+            },
+            {
+              "id": "average",
+              "label": "Trung bình",
+              "tags": "average height"
+            }
+          ]
+        },
+        {
+          "id": "skin",
+          "label": "Làn da",
+          "pro": true,
+          "options": [
+            {
+              "id": "porcelain",
+              "label": "Trắng sứ",
+              "tags": "pale skin, porcelain skin, matte skin"
+            },
+            {
+              "id": "fair",
+              "label": "Trắng hồng",
+              "tags": "fair skin, rosy cheeks, soft skin"
+            },
+            {
+              "id": "asian",
+              "label": "Da châu Á",
+              "tags": "natural east asian skin tone, light warm skin, healthy complexion, soft skin"
+            },
+            {
+              "id": "tan",
+              "label": "Ngăm",
+              "tags": "tan skin"
+            },
+            {
+              "id": "glowing",
+              "label": "Toả sáng",
+              "tags": "glowing skin, luminous skin"
+            },
+            {
+              "id": "olive",
+              "label": "Bánh mật",
+              "tags": "olive skin"
+            }
+          ]
+        }
+      ]
+    },
+    "outfit": {
+      "target": "outfit",
+      "attrs": [
+        {
+          "id": "type",
+          "label": "Kiểu trang phục",
+          "options": [
+            {
+              "id": "ruqun",
+              "label": "Nhu quần",
+              "tags": "hanfu, ruqun, cross-collar top, long flowing skirt"
+            },
+            {
+              "id": "tang",
+              "label": "Tề hung (Đường)",
+              "tags": "tang dynasty hanfu, qixiong ruqun, high-waisted chest-length skirt, pibo shawl"
+            },
+            {
+              "id": "song",
+              "label": "Bối tử (Tống)",
+              "tags": "song dynasty hanfu, beizi, long open coat, slim underdress"
+            },
+            {
+              "id": "ming",
+              "label": "Mã diện (Minh)",
+              "tags": "ming dynasty hanfu, aoqun, mamianqun, pleated horse-face skirt"
+            },
+            {
+              "id": "fairy",
+              "label": "Tiên y",
+              "tags": "ethereal fairy dress, layered chiffon, floating ribbons, floating silk"
+            },
+            {
+              "id": "dudou",
+              "label": "Yếm + áo choàng",
+              "tags": "dudou, sheer outer robe"
+            },
+            {
+              "id": "taoist",
+              "label": "Đạo bào",
+              "tags": "taoist robe, daoist priest robe, wide sleeves"
+            },
+            {
+              "id": "martial",
+              "label": "Võ phục",
+              "tags": "martial arts outfit, wuxia fighter clothes, arm guards, sash belt"
+            },
+            {
+              "id": "armor",
+              "label": "Giáp trụ",
+              "tags": "ornate chinese armor, lamellar armor, flowing cape"
+            },
+            {
+              "id": "palace",
+              "label": "Cung trang",
+              "tags": "imperial palace gown, empress robes, layered brocade, long train"
+            },
+            {
+              "id": "bridal",
+              "label": "Giá y",
+              "tags": "chinese wedding dress, red bridal hanfu, phoenix crown"
+            },
+            {
+              "id": "assassin",
+              "label": "Dạ hành",
+              "tags": "black assassin outfit, fitted bodysuit, face veil"
+            },
+            {
+              "id": "qipao",
+              "label": "Sườn xám",
+              "tags": "qipao, cheongsam, high slit"
+            },
+            {
+              "id": "robe_open",
+              "label": "Áo khoác mở",
+              "tags": "open robe over bare shoulders"
+            },
+            {
+              "id": "bath",
+              "label": "Áo tắm lụa",
+              "tags": "thin silk bathrobe, loosely tied"
+            },
+            {
+              "id": "sleepwear",
+              "label": "Tẩm y",
+              "tags": "silk nightgown, sleepwear hanfu"
+            },
+            {
+              "id": "dancer",
+              "label": "Vũ y",
+              "tags": "chinese dancer outfit, flowing sleeves, bells"
+            },
+            {
+              "id": "priestess",
+              "label": "Tế y",
+              "tags": "shrine priestess robes, ceremonial"
+            },
+            {
+              "id": "hunter",
+              "label": "Thợ săn",
+              "tags": "hunter outfit, fur trim, leather straps"
+            },
+            {
+              "id": "scholar",
+              "label": "Nho y",
+              "tags": "scholar robe, elegant layered"
+            },
+            {
+              "id": "courtesan",
+              "label": "Kỹ nữ thanh lâu",
+              "tags": "courtesan dress, layered silk, low neckline"
+            },
+            {
+              "id": "bandit",
+              "label": "Nữ tặc",
+              "tags": "bandit outfit, crop top, sash, arm wraps"
+            },
+            {
+              "id": "spirit",
+              "label": "Linh y",
+              "tags": "robes made of mist and light, ethereal glowing fabric"
+            },
+            {
+              "id": "bodysuit",
+              "label": "Bó sát",
+              "tags": "form-fitting bodysuit, silk bodysuit"
+            },
+            {
+              "id": "wrap",
+              "label": "Quấn lụa",
+              "tags": "silk wrapped around body, silk ribbons"
+            },
+            {
+              "id": "modern_hanfu",
+              "label": "Hán phục cách tân",
+              "tags": "modern hanfu, fusion style"
+            }
+          ]
+        },
+        {
+          "id": "length",
+          "label": "Độ dài",
+          "options": [
+            {
+              "id": "floor",
+              "label": "Chấm đất",
+              "tags": "floor-length skirt"
+            },
+            {
+              "id": "ankle",
+              "label": "Mắt cá",
+              "tags": "ankle-length skirt"
+            },
+            {
+              "id": "knee",
+              "label": "Ngang gối",
+              "tags": "knee-length skirt"
+            },
+            {
+              "id": "short",
+              "label": "Ngắn",
+              "tags": "short skirt"
+            },
+            {
+              "id": "mini",
+              "label": "Rất ngắn",
+              "tags": "miniskirt"
+            },
+            {
+              "id": "hotpants",
+              "label": "Quần ngắn",
+              "tags": "short shorts"
+            },
+            {
+              "id": "asym",
+              "label": "Bất đối xứng",
+              "tags": "asymmetrical hem"
+            },
+            {
+              "id": "train",
+              "label": "Có đuôi dài",
+              "tags": "long train"
+            }
+          ]
+        },
+        {
+          "id": "sleeves",
+          "label": "Tay áo",
+          "options": [
+            {
+              "id": "wide",
+              "label": "Rộng thụng",
+              "tags": "wide sleeves, long sleeves"
+            },
+            {
+              "id": "fitted",
+              "label": "Bó",
+              "tags": "fitted long sleeves"
+            },
+            {
+              "id": "elbow",
+              "label": "Lửng",
+              "tags": "elbow sleeves"
+            },
+            {
+              "id": "none",
+              "label": "Không tay",
+              "tags": "sleeveless"
+            },
+            {
+              "id": "off",
+              "label": "Trễ vai",
+              "tags": "off-shoulder, detached sleeves"
+            },
+            {
+              "id": "sheer",
+              "label": "Tay voan",
+              "tags": "sheer sleeves"
+            },
+            {
+              "id": "bell",
+              "label": "Loe",
+              "tags": "bell sleeves"
+            },
+            {
+              "id": "one",
+              "label": "Lệch một vai",
+              "tags": "single sleeve, one bare shoulder"
+            },
+            {
+              "id": "gloves",
+              "label": "Găng dài",
+              "tags": "elbow gloves"
+            }
+          ]
+        },
+        {
+          "id": "neckline",
+          "label": "Cổ áo",
+          "options": [
+            {
+              "id": "cross",
+              "label": "Giao lĩnh",
+              "tags": "cross-collar"
+            },
+            {
+              "id": "high",
+              "label": "Cổ cao",
+              "tags": "high collar"
+            },
+            {
+              "id": "vneck",
+              "label": "Chữ V",
+              "tags": "v-neck"
+            },
+            {
+              "id": "plunge",
+              "label": "Khoét sâu",
+              "tags": "plunging neckline"
+            },
+            {
+              "id": "sweetheart",
+              "label": "Trái tim",
+              "tags": "sweetheart neckline"
+            },
+            {
+              "id": "halter",
+              "label": "Yếm cổ",
+              "tags": "halter neck"
+            },
+            {
+              "id": "strapless",
+              "label": "Cúp ngực",
+              "tags": "strapless"
+            },
+            {
+              "id": "offshoulder",
+              "label": "Trễ vai",
+              "tags": "off-shoulder neckline"
+            },
+            {
+              "id": "keyhole",
+              "label": "Khoét giọt lệ",
+              "tags": "keyhole cutout"
+            }
+          ]
+        },
+        {
+          "id": "reveal",
+          "label": "Chi tiết gợi cảm",
+          "multi": true,
+          "hint": "Cộng thêm với thanh độ hở",
+          "options": [
+            {
+              "id": "cleavage",
+              "label": "Khe ngực",
+              "tags": "cleavage"
+            },
+            {
+              "id": "cutout",
+              "label": "Khoét ngực",
+              "tags": "cleavage cutout"
+            },
+            {
+              "id": "sideboob",
+              "label": "Hở sườn ngực",
+              "tags": "sideboob"
+            },
+            {
+              "id": "underboob",
+              "label": "Hở chân ngực",
+              "tags": "underboob"
+            },
+            {
+              "id": "backless",
+              "label": "Hở lưng",
+              "tags": "backless outfit"
+            },
+            {
+              "id": "midriff",
+              "label": "Hở eo",
+              "tags": "bare midriff, navel"
+            },
+            {
+              "id": "slit",
+              "label": "Xẻ tà cao",
+              "tags": "high slit, thigh slit"
+            },
+            {
+              "id": "hipcut",
+              "label": "Xẻ hông",
+              "tags": "hip cutout, bare hips"
+            },
+            {
+              "id": "sheer",
+              "label": "Xuyên thấu",
+              "tags": "see-through"
+            },
+            {
+              "id": "wet",
+              "label": "Ướt át",
+              "tags": "wet clothes, fabric clinging to skin"
+            },
+            {
+              "id": "loose",
+              "label": "Lỏng lẻo",
+              "tags": "loose clothes, slipping off shoulder"
+            },
+            {
+              "id": "torn",
+              "label": "Rách nhẹ",
+              "tags": "torn clothes, battle damage"
+            },
+            {
+              "id": "garter",
+              "label": "Nịt tất",
+              "tags": "garter straps"
+            },
+            {
+              "id": "barefoot",
+              "label": "Chân trần",
+              "tags": "barefoot"
+            }
+          ]
+        },
+        {
+          "id": "color",
+          "label": "Màu chính",
+          "options": [
+            {
+              "id": "white",
+              "label": "Trắng",
+              "tags": "white clothes"
+            },
+            {
+              "id": "blue",
+              "label": "Lam nhạt",
+              "tags": "light blue clothes"
+            },
+            {
+              "id": "jade",
+              "label": "Xanh ngọc",
+              "tags": "jade green clothes"
+            },
+            {
+              "id": "red",
+              "label": "Đỏ thẫm",
+              "tags": "crimson red clothes"
+            },
+            {
+              "id": "black",
+              "label": "Đen",
+              "tags": "black clothes"
+            },
+            {
+              "id": "purple",
+              "label": "Tím",
+              "tags": "purple clothes"
+            },
+            {
+              "id": "pink",
+              "label": "Hồng",
+              "tags": "pink clothes"
+            },
+            {
+              "id": "gold",
+              "label": "Vàng kim",
+              "tags": "golden clothes"
+            },
+            {
+              "id": "teal",
+              "label": "Xanh lục lam",
+              "tags": "teal clothes"
+            },
+            {
+              "id": "lavender",
+              "label": "Oải hương",
+              "tags": "lavender clothes"
+            },
+            {
+              "id": "orange",
+              "label": "Cam",
+              "tags": "orange clothes"
+            },
+            {
+              "id": "silver",
+              "label": "Bạc",
+              "tags": "silver clothes"
+            },
+            {
+              "id": "navy",
+              "label": "Xanh đêm",
+              "tags": "navy blue clothes"
+            },
+            {
+              "id": "gradient",
+              "label": "Chuyển màu",
+              "tags": "gradient clothes"
+            },
+            {
+              "id": "multi",
+              "label": "Nhiều màu",
+              "tags": "colorful clothes"
+            }
+          ]
+        },
+        {
+          "id": "trim",
+          "label": "Viền",
+          "pro": true,
+          "options": [
+            {
+              "id": "gold",
+              "label": "Viền vàng",
+              "tags": "gold trim"
+            },
+            {
+              "id": "silver",
+              "label": "Viền bạc",
+              "tags": "silver trim"
+            },
+            {
+              "id": "red",
+              "label": "Viền đỏ",
+              "tags": "red trim"
+            },
+            {
+              "id": "black",
+              "label": "Viền đen",
+              "tags": "black trim"
+            },
+            {
+              "id": "jade",
+              "label": "Viền ngọc",
+              "tags": "jade trim"
+            },
+            {
+              "id": "fur",
+              "label": "Viền lông",
+              "tags": "fur trim"
+            },
+            {
+              "id": "lace",
+              "label": "Viền ren",
+              "tags": "lace trim"
+            },
+            {
+              "id": "pearl",
+              "label": "Viền ngọc trai",
+              "tags": "pearl trim"
+            }
+          ]
+        },
+        {
+          "id": "material",
+          "label": "Chất liệu",
+          "options": [
+            {
+              "id": "silk",
+              "label": "Lụa",
+              "tags": "silk"
+            },
+            {
+              "id": "chiffon",
+              "label": "Voan",
+              "tags": "chiffon"
+            },
+            {
+              "id": "sheer",
+              "label": "Mỏng xuyên thấu",
+              "tags": "sheer fabric"
+            },
+            {
+              "id": "brocade",
+              "label": "Gấm",
+              "tags": "brocade"
+            },
+            {
+              "id": "satin",
+              "label": "Sa tanh",
+              "tags": "satin"
+            },
+            {
+              "id": "leather",
+              "label": "Da",
+              "tags": "leather"
+            },
+            {
+              "id": "gauze",
+              "label": "Sa mỏng",
+              "tags": "thin gauze"
+            },
+            {
+              "id": "lace",
+              "label": "Ren",
+              "tags": "lace"
+            },
+            {
+              "id": "velvet",
+              "label": "Nhung",
+              "tags": "velvet"
+            },
+            {
+              "id": "metal",
+              "label": "Kim loại",
+              "tags": "metallic fabric"
+            },
+            {
+              "id": "feather",
+              "label": "Lông vũ",
+              "tags": "feather details"
+            },
+            {
+              "id": "latex",
+              "label": "Bóng",
+              "tags": "shiny fabric"
+            }
+          ]
+        },
+        {
+          "id": "pattern",
+          "label": "Hoạ tiết",
+          "pro": true,
+          "options": [
+            {
+              "id": "plain",
+              "label": "Trơn",
+              "tags": "plain fabric"
+            },
+            {
+              "id": "lotus",
+              "label": "Hoa sen",
+              "tags": "lotus embroidery"
+            },
+            {
+              "id": "cloud",
+              "label": "Mây",
+              "tags": "cloud pattern embroidery"
+            },
+            {
+              "id": "phoenix",
+              "label": "Phượng",
+              "tags": "phoenix embroidery"
+            },
+            {
+              "id": "dragon",
+              "label": "Rồng",
+              "tags": "dragon embroidery"
+            },
+            {
+              "id": "plum",
+              "label": "Hoa mai",
+              "tags": "plum blossom embroidery"
+            },
+            {
+              "id": "crane",
+              "label": "Hạc",
+              "tags": "crane embroidery"
+            },
+            {
+              "id": "peony",
+              "label": "Mẫu đơn",
+              "tags": "peony embroidery"
+            },
+            {
+              "id": "wave",
+              "label": "Sóng nước",
+              "tags": "wave pattern"
+            },
+            {
+              "id": "star",
+              "label": "Tinh tú",
+              "tags": "star pattern, constellation"
+            },
+            {
+              "id": "flame",
+              "label": "Lửa",
+              "tags": "flame pattern"
+            },
+            {
+              "id": "butterfly",
+              "label": "Bướm",
+              "tags": "butterfly embroidery"
+            },
+            {
+              "id": "bamboo",
+              "label": "Trúc",
+              "tags": "bamboo pattern"
+            }
+          ]
+        },
+        {
+          "id": "legwear",
+          "label": "Chân",
+          "pro": true,
+          "options": [
+            {
+              "id": "none",
+              "label": "Không",
+              "tags": "bare legs"
+            },
+            {
+              "id": "thigh",
+              "label": "Tất đùi",
+              "tags": "thighhighs"
+            },
+            {
+              "id": "white_thigh",
+              "label": "Tất đùi trắng",
+              "tags": "white thighhighs"
+            },
+            {
+              "id": "black_thigh",
+              "label": "Tất đùi đen",
+              "tags": "black thighhighs"
+            },
+            {
+              "id": "fishnet",
+              "label": "Tất lưới",
+              "tags": "fishnet stockings"
+            },
+            {
+              "id": "pantyhose",
+              "label": "Quần tất",
+              "tags": "pantyhose"
+            },
+            {
+              "id": "wraps",
+              "label": "Quấn chân",
+              "tags": "leg wraps"
+            }
+          ]
+        },
+        {
+          "id": "footwear",
+          "label": "Giày",
+          "pro": true,
+          "options": [
+            {
+              "id": "embroidered",
+              "label": "Hài thêu",
+              "tags": "embroidered shoes"
+            },
+            {
+              "id": "boots",
+              "label": "Bốt",
+              "tags": "boots"
+            },
+            {
+              "id": "thigh_boots",
+              "label": "Bốt đùi",
+              "tags": "thigh boots"
+            },
+            {
+              "id": "heels",
+              "label": "Cao gót",
+              "tags": "high heels"
+            },
+            {
+              "id": "sandals",
+              "label": "Guốc",
+              "tags": "wooden sandals"
+            },
+            {
+              "id": "barefoot",
+              "label": "Đi chân trần",
+              "tags": "barefoot"
+            }
+          ]
+        },
+        {
+          "id": "accessories",
+          "label": "Phụ kiện",
+          "multi": true,
+          "options": [
+            {
+              "id": "hairpin",
+              "label": "Trâm ngọc",
+              "tags": "jade hairpin"
+            },
+            {
+              "id": "crown",
+              "label": "Mũ phượng",
+              "tags": "phoenix crown"
+            },
+            {
+              "id": "shawl",
+              "label": "Khăn choàng",
+              "tags": "silk shawl"
+            },
+            {
+              "id": "belt",
+              "label": "Đai ngọc",
+              "tags": "jade belt"
+            },
+            {
+              "id": "veil",
+              "label": "Mạng che mặt",
+              "tags": "face veil"
+            },
+            {
+              "id": "pendant",
+              "label": "Ngọc bội",
+              "tags": "jade pendant"
+            },
+            {
+              "id": "bells",
+              "label": "Chuông bạc",
+              "tags": "silver bells"
+            },
+            {
+              "id": "jewelry",
+              "label": "Trang sức vàng",
+              "tags": "gold jewelry"
+            },
+            {
+              "id": "fan",
+              "label": "Quạt",
+              "tags": "holding folding fan"
+            },
+            {
+              "id": "sword",
+              "label": "Kiếm",
+              "tags": "holding sword"
+            },
+            {
+              "id": "earrings",
+              "label": "Hoa tai",
+              "tags": "tassel earrings"
+            },
+            {
+              "id": "choker",
+              "label": "Vòng cổ",
+              "tags": "choker"
+            },
+            {
+              "id": "anklet",
+              "label": "Lắc chân",
+              "tags": "anklet"
+            },
+            {
+              "id": "bracelet",
+              "label": "Vòng tay",
+              "tags": "jade bracelet"
+            },
+            {
+              "id": "flute",
+              "label": "Sáo ngọc",
+              "tags": "holding jade flute"
+            },
+            {
+              "id": "umbrella",
+              "label": "Ô giấy",
+              "tags": "holding oil-paper umbrella"
+            },
+            {
+              "id": "lantern",
+              "label": "Đèn lồng",
+              "tags": "holding lantern"
+            },
+            {
+              "id": "wine",
+              "label": "Hồ lô rượu",
+              "tags": "holding wine gourd"
+            },
+            {
+              "id": "ribbon",
+              "label": "Dải lụa bay",
+              "tags": "floating ribbons"
+            },
+            {
+              "id": "flower_hair",
+              "label": "Hoa cài tóc",
+              "tags": "hair flower"
+            }
+          ]
+        }
+      ],
+      "catalog": [
+        {
+          "name": "Lụa đỏ kim tuyến (điện ảnh)",
+          "pick": {},
+          "extra": "red sheer silk hanfu, gold filigree embroidery, gold flower ornaments, bare shoulders, detached sleeves, flowing red silk shawl, gold bracelets, gold chains",
+          "level": 60
+        },
+        {
+          "name": "Lam y lụa mỏng",
+          "pick": {},
+          "extra": "off-shoulder hanfu, sheer silk robe, see-through sleeves",
+          "level": 20
+        },
+        {
+          "name": "Bạch y tiên tử",
+          "pick": {
+            "type": "fairy",
+            "length": "floor",
+            "sleeves": "wide",
+            "color": "white",
+            "material": "chiffon",
+            "accessories": [
+              "hairpin",
+              "shawl"
+            ]
+          },
+          "level": 15
+        },
+        {
+          "name": "Đường cung tề hung",
+          "pick": {
+            "type": "tang",
+            "length": "floor",
+            "sleeves": "wide",
+            "color": "red",
+            "trim": "gold",
+            "material": "silk",
+            "pattern": "phoenix",
+            "accessories": [
+              "hairpin",
+              "jewelry"
+            ]
+          },
+          "level": 30
+        },
+        {
+          "name": "Tống bối tử thanh nhã",
+          "pick": {
+            "type": "song",
+            "length": "ankle",
+            "sleeves": "fitted",
+            "color": "jade",
+            "material": "silk",
+            "pattern": "plum",
+            "accessories": [
+              "hairpin",
+              "pendant"
+            ]
+          },
+          "level": 10
+        },
+        {
+          "name": "Minh mã diện",
+          "pick": {
+            "type": "ming",
+            "length": "floor",
+            "sleeves": "wide",
+            "color": "purple",
+            "trim": "gold",
+            "material": "brocade",
+            "pattern": "cloud",
+            "accessories": [
+              "hairpin",
+              "belt"
+            ]
+          },
+          "level": 5
+        },
+        {
+          "name": "Yếm lụa áo choàng",
+          "pick": {
+            "type": "dudou",
+            "length": "knee",
+            "sleeves": "off",
+            "color": "pink",
+            "material": "sheer",
+            "pattern": "lotus",
+            "accessories": [
+              "hairpin",
+              "bells"
+            ]
+          },
+          "level": 55
+        },
+        {
+          "name": "Đạo bào thanh tu",
+          "pick": {
+            "type": "taoist",
+            "length": "floor",
+            "sleeves": "wide",
+            "color": "white",
+            "trim": "black",
+            "material": "silk",
+            "pattern": "cloud",
+            "accessories": [
+              "belt",
+              "sword"
+            ]
+          },
+          "level": 5
+        },
+        {
+          "name": "Nữ hiệp võ phục",
+          "pick": {
+            "type": "martial",
+            "length": "knee",
+            "sleeves": "fitted",
+            "color": "black",
+            "trim": "red",
+            "material": "leather",
+            "accessories": [
+              "sword",
+              "belt"
+            ]
+          },
+          "level": 25
+        },
+        {
+          "name": "Chiến giáp nữ tướng",
+          "pick": {
+            "type": "armor",
+            "length": "knee",
+            "sleeves": "fitted",
+            "color": "gold",
+            "trim": "red",
+            "accessories": [
+              "sword"
+            ]
+          },
+          "level": 10
+        },
+        {
+          "name": "Hoàng hậu cung trang",
+          "pick": {
+            "type": "palace",
+            "length": "floor",
+            "sleeves": "wide",
+            "color": "gold",
+            "trim": "red",
+            "material": "brocade",
+            "pattern": "phoenix",
+            "accessories": [
+              "crown",
+              "jewelry"
+            ]
+          },
+          "level": 5
+        },
+        {
+          "name": "Giá y tân nương",
+          "pick": {
+            "type": "bridal",
+            "length": "floor",
+            "sleeves": "wide",
+            "color": "red",
+            "trim": "gold",
+            "material": "brocade",
+            "pattern": "phoenix",
+            "accessories": [
+              "crown",
+              "veil",
+              "jewelry"
+            ]
+          },
+          "level": 5
+        },
+        {
+          "name": "Dạ hành sát thủ",
+          "pick": {
+            "type": "assassin",
+            "length": "short",
+            "sleeves": "none",
+            "color": "black",
+            "material": "leather",
+            "accessories": [
+              "veil",
+              "sword"
+            ]
+          },
+          "level": 40
+        },
+        {
+          "name": "Ma nữ huyết y",
+          "pick": {
+            "type": "fairy",
+            "length": "floor",
+            "sleeves": "off",
+            "color": "red",
+            "trim": "black",
+            "material": "sheer",
+            "pattern": "lotus",
+            "accessories": [
+              "jewelry",
+              "bells"
+            ]
+          },
+          "level": 60
+        },
+        {
+          "name": "Sườn xám xẻ cao",
+          "pick": {
+            "type": "qipao",
+            "length": "ankle",
+            "sleeves": "none",
+            "neckline": "high",
+            "reveal": [
+              "slit"
+            ],
+            "color": "black",
+            "trim": "gold",
+            "material": "satin",
+            "pattern": "peony"
+          },
+          "level": 40
+        },
+        {
+          "name": "Tẩm y lụa mỏng",
+          "pick": {
+            "type": "sleepwear",
+            "length": "knee",
+            "sleeves": "off",
+            "neckline": "plunge",
+            "reveal": [
+              "loose",
+              "sheer"
+            ],
+            "color": "white",
+            "material": "silk"
+          },
+          "level": 65
+        },
+        {
+          "name": "Vũ y chuông bạc",
+          "pick": {
+            "type": "dancer",
+            "length": "floor",
+            "sleeves": "sheer",
+            "neckline": "halter",
+            "reveal": [
+              "midriff",
+              "slit"
+            ],
+            "color": "red",
+            "trim": "gold",
+            "material": "gauze",
+            "accessories": [
+              "bells",
+              "anklet",
+              "ribbon"
+            ]
+          },
+          "level": 50
+        },
+        {
+          "name": "Kỹ nữ thanh lâu",
+          "pick": {
+            "type": "courtesan",
+            "length": "floor",
+            "sleeves": "wide",
+            "neckline": "offshoulder",
+            "reveal": [
+              "cleavage",
+              "loose"
+            ],
+            "color": "pink",
+            "material": "silk",
+            "pattern": "peony",
+            "accessories": [
+              "fan",
+              "flower_hair"
+            ]
+          },
+          "level": 55
+        },
+        {
+          "name": "Áo tắm suối nóng",
+          "pick": {
+            "type": "bath",
+            "length": "knee",
+            "sleeves": "wide",
+            "reveal": [
+              "wet",
+              "loose"
+            ],
+            "color": "white",
+            "material": "gauze"
+          },
+          "level": 75
+        },
+        {
+          "name": "Nữ tặc sa mạc",
+          "pick": {
+            "type": "bandit",
+            "length": "hotpants",
+            "sleeves": "none",
+            "reveal": [
+              "midriff",
+              "barefoot"
+            ],
+            "color": "orange",
+            "material": "leather",
+            "accessories": [
+              "sword",
+              "anklet"
+            ]
+          },
+          "level": 45
+        },
+        {
+          "name": "Quấn lụa thiên nữ",
+          "pick": {
+            "type": "wrap",
+            "sleeves": "none",
+            "reveal": [
+              "backless",
+              "hipcut",
+              "sheer"
+            ],
+            "color": "gold",
+            "material": "silk",
+            "accessories": [
+              "ribbon",
+              "jewelry"
+            ]
+          },
+          "level": 85
+        },
+        {
+          "name": "Linh y sương khói",
+          "pick": {
+            "type": "spirit",
+            "length": "floor",
+            "sleeves": "sheer",
+            "reveal": [
+              "sheer",
+              "backless"
+            ],
+            "color": "lavender",
+            "material": "gauze",
+            "pattern": "star"
+          },
+          "level": 70
+        },
+        {
+          "name": "Tế y vu nữ",
+          "pick": {
+            "type": "priestess",
+            "length": "floor",
+            "sleeves": "wide",
+            "neckline": "cross",
+            "color": "white",
+            "trim": "red",
+            "material": "silk",
+            "accessories": [
+              "bells",
+              "earrings"
+            ]
+          },
+          "level": 10
+        },
+        {
+          "name": "Hồ ly yêu mị",
+          "pick": {
+            "type": "robe_open",
+            "length": "short",
+            "sleeves": "one",
+            "neckline": "offshoulder",
+            "reveal": [
+              "cleavage",
+              "slit",
+              "barefoot"
+            ],
+            "color": "purple",
+            "trim": "fur",
+            "material": "silk",
+            "accessories": [
+              "earrings",
+              "bells"
+            ]
+          },
+          "level": 70
+        }
+      ]
+    },
+    "scene": {
+      "target": "scene",
+      "attrs": [
+        {
+          "id": "place",
+          "label": "Địa điểm",
+          "options": [
+            {
+              "id": "lotus",
+              "label": "Hồ sen",
+              "tags": "lotus pond"
+            },
+            {
+              "id": "peak",
+              "label": "Đỉnh núi mây",
+              "tags": "mountain peak above the clouds"
+            },
+            {
+              "id": "palace",
+              "label": "Cung điện",
+              "tags": "grand palace hall, red pillars"
+            },
+            {
+              "id": "bedchamber",
+              "label": "Khuê phòng",
+              "tags": "ancient chinese bedchamber, silk curtains, canopy bed"
+            },
+            {
+              "id": "hotspring",
+              "label": "Suối nước nóng",
+              "tags": "hot spring, steam"
+            },
+            {
+              "id": "bamboo",
+              "label": "Rừng trúc",
+              "tags": "bamboo forest"
+            },
+            {
+              "id": "peach",
+              "label": "Rừng đào",
+              "tags": "peach blossom forest"
+            },
+            {
+              "id": "waterfall",
+              "label": "Thác nước",
+              "tags": "waterfall, mossy rocks"
+            },
+            {
+              "id": "pavilion",
+              "label": "Đình giữa hồ",
+              "tags": "lakeside pavilion"
+            },
+            {
+              "id": "sect",
+              "label": "Tông môn",
+              "tags": "cultivation sect courtyard, floating islands"
+            },
+            {
+              "id": "cave",
+              "label": "Động tu luyện",
+              "tags": "meditation cave, glowing crystals"
+            },
+            {
+              "id": "battle",
+              "label": "Chiến trường",
+              "tags": "battlefield, ruins, smoke"
+            },
+            {
+              "id": "market",
+              "label": "Phố đèn lồng",
+              "tags": "night market street, red lanterns"
+            },
+            {
+              "id": "teahouse",
+              "label": "Trà lâu",
+              "tags": "teahouse interior, wooden balcony"
+            },
+            {
+              "id": "boat",
+              "label": "Thuyền hoa",
+              "tags": "painted pleasure boat on river"
+            },
+            {
+              "id": "snow",
+              "label": "Tuyết sơn",
+              "tags": "snowy mountain, plum blossoms in snow"
+            },
+            {
+              "id": "desert",
+              "label": "Sa mạc",
+              "tags": "desert oasis, sand dunes"
+            },
+            {
+              "id": "heaven",
+              "label": "Thiên cung",
+              "tags": "heavenly palace, golden clouds"
+            },
+            {
+              "id": "underworld",
+              "label": "Minh giới",
+              "tags": "underworld, spider lilies, dark river"
+            },
+            {
+              "id": "garden",
+              "label": "Ngự hoa viên",
+              "tags": "imperial garden, rockery"
+            },
+            {
+              "id": "library",
+              "label": "Tàng kinh các",
+              "tags": "ancient library, scrolls"
+            },
+            {
+              "id": "bath",
+              "label": "Bồn tắm hoa",
+              "tags": "wooden bathtub with flower petals"
+            }
+          ]
+        },
+        {
+          "id": "time",
+          "label": "Thời gian",
+          "options": [
+            {
+              "id": "dawn",
+              "label": "Bình minh",
+              "tags": "dawn"
+            },
+            {
+              "id": "day",
+              "label": "Ban ngày",
+              "tags": "daytime"
+            },
+            {
+              "id": "golden",
+              "label": "Hoàng hôn",
+              "tags": "sunset, golden hour"
+            },
+            {
+              "id": "night",
+              "label": "Đêm trăng",
+              "tags": "night, full moon"
+            },
+            {
+              "id": "stars",
+              "label": "Trời sao",
+              "tags": "starry night sky, milky way"
+            },
+            {
+              "id": "blood",
+              "label": "Trăng máu",
+              "tags": "blood moon"
+            }
+          ]
+        },
+        {
+          "id": "weather",
+          "label": "Thời tiết · không khí",
+          "multi": true,
+          "options": [
+            {
+              "id": "mist",
+              "label": "Sương mù",
+              "tags": "mist"
+            },
+            {
+              "id": "rain",
+              "label": "Mưa",
+              "tags": "rain"
+            },
+            {
+              "id": "snow",
+              "label": "Tuyết rơi",
+              "tags": "falling snow"
+            },
+            {
+              "id": "petals",
+              "label": "Hoa rơi",
+              "tags": "falling petals"
+            },
+            {
+              "id": "leaves",
+              "label": "Lá phong",
+              "tags": "falling maple leaves"
+            },
+            {
+              "id": "wind",
+              "label": "Gió lộng",
+              "tags": "strong wind, flowing hair"
+            },
+            {
+              "id": "fireflies",
+              "label": "Đom đóm",
+              "tags": "fireflies"
+            },
+            {
+              "id": "clouds",
+              "label": "Mây trôi",
+              "tags": "floating clouds"
+            },
+            {
+              "id": "steam",
+              "label": "Hơi nước",
+              "tags": "steam"
+            }
+          ]
+        },
+        {
+          "id": "light",
+          "label": "Ánh sáng",
+          "options": [
+            {
+              "id": "moon",
+              "label": "Ánh trăng",
+              "tags": "moonlight"
+            },
+            {
+              "id": "candle",
+              "label": "Nến",
+              "tags": "candlelight, warm light"
+            },
+            {
+              "id": "lantern",
+              "label": "Đèn lồng",
+              "tags": "lantern glow"
+            },
+            {
+              "id": "rim",
+              "label": "Viền sáng",
+              "tags": "rim lighting, backlighting"
+            },
+            {
+              "id": "volumetric",
+              "label": "Tia sáng",
+              "tags": "volumetric light, god rays"
+            },
+            {
+              "id": "soft",
+              "label": "Dịu nhẹ",
+              "tags": "soft lighting"
+            },
+            {
+              "id": "dramatic",
+              "label": "Tương phản",
+              "tags": "dramatic lighting, chiaroscuro"
+            },
+            {
+              "id": "neon",
+              "label": "Linh quang",
+              "tags": "glowing magical light"
+            }
+          ]
+        },
+        {
+          "id": "shot",
+          "label": "Góc máy",
+          "options": [
+            {
+              "id": "closeup",
+              "label": "Cận mặt",
+              "tags": "close-up, face focus"
+            },
+            {
+              "id": "upper",
+              "label": "Nửa người",
+              "tags": "upper body"
+            },
+            {
+              "id": "cowboy",
+              "label": "Ngang đùi",
+              "tags": "cowboy shot"
+            },
+            {
+              "id": "full",
+              "label": "Toàn thân",
+              "tags": "full body"
+            },
+            {
+              "id": "wide",
+              "label": "Toàn cảnh",
+              "tags": "wide shot, scenery"
+            },
+            {
+              "id": "below",
+              "label": "Từ dưới lên",
+              "tags": "from below"
+            },
+            {
+              "id": "above",
+              "label": "Từ trên xuống",
+              "tags": "from above"
+            },
+            {
+              "id": "side",
+              "label": "Nghiêng",
+              "tags": "from side, profile"
+            },
+            {
+              "id": "behind",
+              "label": "Từ phía sau",
+              "tags": "from behind, looking back"
+            },
+            {
+              "id": "dutch",
+              "label": "Nghiêng khung",
+              "tags": "dutch angle"
+            },
+            {
+              "id": "pov",
+              "label": "Góc nhìn thứ nhất",
+              "tags": "pov"
+            }
+          ]
+        },
+        {
+          "id": "pose",
+          "label": "Tư thế",
+          "options": [
+            {
+              "id": "standing",
+              "label": "Đứng",
+              "tags": "standing"
+            },
+            {
+              "id": "sitting",
+              "label": "Ngồi",
+              "tags": "sitting"
+            },
+            {
+              "id": "kneeling",
+              "label": "Quỳ",
+              "tags": "kneeling"
+            },
+            {
+              "id": "lying",
+              "label": "Nằm",
+              "tags": "lying down"
+            },
+            {
+              "id": "reclining",
+              "label": "Ngả người",
+              "tags": "reclining, leaning back"
+            },
+            {
+              "id": "side_lying",
+              "label": "Nằm nghiêng",
+              "tags": "lying on side"
+            },
+            {
+              "id": "leaning",
+              "label": "Tựa cột",
+              "tags": "leaning against pillar"
+            },
+            {
+              "id": "lookback",
+              "label": "Ngoái lại",
+              "tags": "looking back over shoulder"
+            },
+            {
+              "id": "stretch",
+              "label": "Vươn vai",
+              "tags": "stretching, arms up"
+            },
+            {
+              "id": "hair",
+              "label": "Vén tóc",
+              "tags": "hand in hair, adjusting hair"
+            },
+            {
+              "id": "hug_knees",
+              "label": "Ôm gối",
+              "tags": "hugging own knees"
+            },
+            {
+              "id": "floating",
+              "label": "Lơ lửng",
+              "tags": "floating in air"
+            },
+            {
+              "id": "dance",
+              "label": "Múa",
+              "tags": "dancing, spinning"
+            },
+            {
+              "id": "crossed",
+              "label": "Bắt chéo chân",
+              "tags": "crossed legs"
+            },
+            {
+              "id": "on_back",
+              "label": "Nằm ngửa",
+              "tags": "lying on back"
+            },
+            {
+              "id": "bathing",
+              "label": "Tắm",
+              "tags": "bathing, partially submerged"
+            }
+          ]
+        },
+        {
+          "id": "action",
+          "label": "Hành động",
+          "options": [
+            {
+              "id": "guqin",
+              "label": "Gảy đàn",
+              "tags": "playing guqin"
+            },
+            {
+              "id": "flute",
+              "label": "Thổi sáo",
+              "tags": "playing flute"
+            },
+            {
+              "id": "wine",
+              "label": "Uống rượu",
+              "tags": "drinking wine"
+            },
+            {
+              "id": "tea",
+              "label": "Pha trà",
+              "tags": "pouring tea"
+            },
+            {
+              "id": "sword",
+              "label": "Múa kiếm",
+              "tags": "sword dance, swinging sword"
+            },
+            {
+              "id": "meditate",
+              "label": "Thiền định",
+              "tags": "meditating, lotus position"
+            },
+            {
+              "id": "spell",
+              "label": "Thi triển pháp thuật",
+              "tags": "casting spell, glowing hands"
+            },
+            {
+              "id": "read",
+              "label": "Đọc sách",
+              "tags": "reading scroll"
+            },
+            {
+              "id": "paint",
+              "label": "Vẽ tranh",
+              "tags": "painting calligraphy"
+            },
+            {
+              "id": "bird",
+              "label": "Đùa chim",
+              "tags": "bird perched on finger"
+            },
+            {
+              "id": "mirror",
+              "label": "Soi gương",
+              "tags": "looking in bronze mirror"
+            },
+            {
+              "id": "undress",
+              "label": "Cởi áo khoác",
+              "tags": "taking off outer robe"
+            },
+            {
+              "id": "beckon",
+              "label": "Vẫy gọi",
+              "tags": "beckoning, reaching out to viewer"
+            },
+            {
+              "id": "umbrella",
+              "label": "Cầm ô dạo mưa",
+              "tags": "holding oil-paper umbrella, walking in the rain"
+            },
+            {
+              "id": "flowers",
+              "label": "Hái hoa",
+              "tags": "picking flowers"
+            },
+            {
+              "id": "koi",
+              "label": "Cho cá ăn",
+              "tags": "feeding koi fish, by the pond"
+            },
+            {
+              "id": "skylantern",
+              "label": "Thả đèn trời",
+              "tags": "releasing a sky lantern"
+            },
+            {
+              "id": "comb",
+              "label": "Chải tóc",
+              "tags": "combing her hair"
+            },
+            {
+              "id": "embroider",
+              "label": "Thêu thùa",
+              "tags": "embroidering on a hoop"
+            },
+            {
+              "id": "herbs",
+              "label": "Hái thảo dược",
+              "tags": "gathering herbs, holding a bamboo basket"
+            },
+            {
+              "id": "alchemy",
+              "label": "Luyện đan",
+              "tags": "refining pills, alchemy furnace, tending the fire"
+            },
+            {
+              "id": "fan",
+              "label": "Phe phẩy quạt",
+              "tags": "holding a folding fan"
+            },
+            {
+              "id": "water",
+              "label": "Vốc nước suối",
+              "tags": "cupping water in hands, by a stream"
+            },
+            {
+              "id": "letter",
+              "label": "Viết thư",
+              "tags": "writing a letter with a brush"
+            },
+            {
+              "id": "stroll",
+              "label": "Dạo bước",
+              "tags": "walking, strolling"
+            },
+            {
+              "id": "cat",
+              "label": "Ôm mèo",
+              "tags": "holding a white cat"
+            },
+            {
+              "id": "go",
+              "label": "Chơi cờ vây",
+              "tags": "playing go, go board"
+            },
+            {
+              "id": "doze",
+              "label": "Ngủ gật",
+              "tags": "dozing off, head resting on arm"
+            },
+            {
+              "id": "incense",
+              "label": "Thắp hương",
+              "tags": "lighting incense"
+            },
+            {
+              "id": "butterfly",
+              "label": "Đùa bướm",
+              "tags": "reaching for a butterfly"
+            },
+            {
+              "id": "flysword",
+              "label": "Ngự kiếm phi hành",
+              "tags": "riding a flying sword, flying through the sky"
+            },
+            {
+              "id": "wind",
+              "label": "Đứng trước gió",
+              "tags": "standing in the wind, sleeves fluttering"
+            },
+            {
+              "id": "bathe_feet",
+              "label": "Ngâm chân suối",
+              "tags": "sitting by a stream, feet in the water"
+            }
+          ]
+        },
+        {
+          "id": "gaze",
+          "label": "Ánh mắt",
+          "hint": "Nhìn vào ống kính hay đang để tâm việc khác",
+          "options": [
+            {
+              "id": "viewer",
+              "label": "Nhìn vào ống kính",
+              "tags": "looking at viewer"
+            },
+            {
+              "id": "away",
+              "label": "Nhìn đi chỗ khác",
+              "tags": "looking away"
+            },
+            {
+              "id": "distance",
+              "label": "Nhìn xa xăm",
+              "tags": "looking into the distance, distant gaze"
+            },
+            {
+              "id": "down",
+              "label": "Nhìn xuống",
+              "tags": "looking down, downcast eyes"
+            },
+            {
+              "id": "up",
+              "label": "Ngước lên",
+              "tags": "looking up"
+            },
+            {
+              "id": "side",
+              "label": "Liếc sang bên",
+              "tags": "looking to the side"
+            },
+            {
+              "id": "closed",
+              "label": "Nhắm mắt",
+              "tags": "closed eyes"
+            },
+            {
+              "id": "task",
+              "label": "Chăm chú việc đang làm",
+              "tags": "concentrating, eyes on her task"
+            },
+            {
+              "id": "dreamy",
+              "label": "Mơ màng",
+              "tags": "dreamy expression, absent gaze, lost in thought"
+            }
+          ]
+        },
+        {
+          "id": "fx",
+          "label": "Hiệu ứng",
+          "multi": true,
+          "options": [
+            {
+              "id": "qi",
+              "label": "Linh khí",
+              "tags": "spiritual energy aura"
+            },
+            {
+              "id": "runes",
+              "label": "Phù văn",
+              "tags": "glowing runes, magic circle"
+            },
+            {
+              "id": "sparkle",
+              "label": "Lấp lánh",
+              "tags": "sparkles"
+            },
+            {
+              "id": "lightning",
+              "label": "Sấm sét",
+              "tags": "lightning"
+            },
+            {
+              "id": "fire",
+              "label": "Hoả diễm",
+              "tags": "blue flames"
+            },
+            {
+              "id": "water",
+              "label": "Thuỷ tụ",
+              "tags": "swirling water"
+            },
+            {
+              "id": "butterflies",
+              "label": "Bướm linh",
+              "tags": "glowing butterflies"
+            },
+            {
+              "id": "ribbons",
+              "label": "Lụa bay",
+              "tags": "floating silk ribbons"
+            },
+            {
+              "id": "sakura",
+              "label": "Cánh hoa bay",
+              "tags": "swirling petals"
+            },
+            {
+              "id": "bokeh",
+              "label": "Bokeh",
+              "tags": "bokeh, depth of field"
+            },
+            {
+              "id": "bloom",
+              "label": "Hào quang",
+              "tags": "bloom, glowing light"
+            }
+          ]
+        },
+        {
+          "id": "mood",
+          "label": "Không khí",
+          "options": [
+            {
+              "id": "romantic",
+              "label": "Lãng mạn",
+              "tags": "romantic atmosphere"
+            },
+            {
+              "id": "mysterious",
+              "label": "Huyền bí",
+              "tags": "mysterious atmosphere"
+            },
+            {
+              "id": "epic",
+              "label": "Hùng tráng",
+              "tags": "epic, cinematic"
+            },
+            {
+              "id": "serene",
+              "label": "Yên bình",
+              "tags": "serene, peaceful"
+            },
+            {
+              "id": "sensual",
+              "label": "Nồng nàn",
+              "tags": "sensual atmosphere, intimate"
+            },
+            {
+              "id": "sad",
+              "label": "Bi thương",
+              "tags": "melancholic atmosphere"
+            },
+            {
+              "id": "dark",
+              "label": "U ám",
+              "tags": "dark, ominous"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

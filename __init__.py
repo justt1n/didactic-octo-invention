@@ -1,0 +1,153 @@
+"""Serve the xianxia web app at /xianxia/ from the ComfyUI server itself (same origin as the API).
+
+Deliberately not WEB_DIRECTORY: the ComfyUI frontend auto-loads every *.js in a WEB_DIRECTORY
+as an extension, which would inject this app's bundle into the node editor.
+"""
+import json
+import logging
+import os
+import time
+
+import folder_paths
+from aiohttp import web
+from server import PromptServer
+
+HERE = os.path.dirname(__file__)
+DIST = os.path.join(HERE, "ui", "dist")
+routes = PromptServer.instance.routes
+
+
+@routes.get("/xianxia")
+@routes.get("/xianxia/")
+async def index(request):
+    return web.FileResponse(os.path.join(DIST, "index.html"), headers={"Cache-Control": "no-cache"})
+
+
+@routes.get("/xianxia/app.json")
+async def config(request):
+    # read on every request so edits apply on reload, no rebuild
+    return web.FileResponse(os.path.join(HERE, "app.json"), headers={"Cache-Control": "no-cache"})
+
+
+@routes.post("/xianxia/delete")
+async def delete(request):
+    """Delete app outputs by bare filename. Only this app's own PNGs: no paths, no other prefixes."""
+    with open(os.path.join(HERE, "app.json"), encoding="utf-8") as f:
+        prefix = json.load(f)["output_prefix"]
+    out = folder_paths.get_output_directory()
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    files = body.get("files", []) if isinstance(body, dict) else None
+    if not isinstance(files, list):
+        return web.json_response({"error": "body must be {\"files\": [names]}"}, status=400)
+    # validate every name before deleting any, so a bad entry never leaves a half-done delete
+    for name in files:
+        if not isinstance(name, str) or os.path.basename(name) != name or not (name.startswith(prefix) and name.endswith(".png")):
+            return web.json_response({"error": f"not an app image: {name!r}"}, status=400)
+    deleted = []
+    for name in files:
+        path = os.path.join(out, name)
+        if os.path.isfile(path):
+            os.remove(path)
+            deleted.append(name)
+    return web.json_response({"deleted": deleted})
+
+
+@routes.get("/xianxia/progress")
+async def progress(request):
+    """Step of the job running now, whoever queued it: ComfyUI sends progress events only to the queuing client."""
+    from comfy_execution.progress import NodeState, get_progress_state
+
+    reg = get_progress_state()
+    running = {k: v for k, v in reg.nodes.items() if v["state"] == NodeState.Running}
+    node = PromptServer.instance.last_node_id
+    st = running.get(node) or next(iter(running.values()), None)
+    return web.json_response({"prompt_id": reg.prompt_id, "node": node, "value": st["value"] if st else 0, "max": st["max"] if st else 0})
+
+
+if os.path.isdir(os.path.join(DIST, "assets")):
+    routes.static("/xianxia/assets", os.path.join(DIST, "assets"))
+
+NODE_CLASS_MAPPINGS = {}
+
+MAX_HEADER = 100 * 1024 * 1024
+TMP_MAX_AGE = 7 * 24 * 3600
+
+
+def _clean_tmp(folder, max_age=TMP_MAX_AGE):
+    """Delete regular files directly in `folder` older than max_age seconds (throwaway uploads); returns the count."""
+    removed = 0
+    try:
+        entries = list(os.scandir(folder))
+    except OSError:
+        return 0
+    cutoff = time.time() - max_age
+    for e in entries:
+        try:
+            if e.is_file(follow_symlinks=False) and e.stat(follow_symlinks=False).st_mtime < cutoff:
+                os.remove(e.path)
+                removed += 1
+        except OSError:
+            pass
+    return removed
+
+
+# uploads for edit / upscale / vary / finish land in input/xianxia/tmp; portraits and thumbnails in input/xianxia stay
+_removed = _clean_tmp(os.path.join(folder_paths.get_input_directory(), "xianxia", "tmp"))
+logging.info("[xianxia] removed %d upload(s) older than 7 days from input/xianxia/tmp", _removed)
+
+
+def _arch(path, lora=False):
+    """Model family from safetensors tensor names; reads only the JSON header."""
+    if not path.endswith(".safetensors"):
+        return "unknown"
+    try:
+        with open(path, "rb") as f:
+            n = int.from_bytes(f.read(8), "little")
+            if n > MAX_HEADER:  # corrupt or hostile length: don't read gigabytes into RAM
+                return "unknown"
+            keys = json.loads(f.read(n)).keys()
+    except (OSError, ValueError, OverflowError, AttributeError):  # AttributeError: header is not a JSON object
+        return "unknown"
+    has = lambda *ss: any(s in k for k in keys for s in ss)  # noqa: E731
+    if has("double_blocks", "single_blocks", "single_transformer_blocks"):
+        return "flux"
+    if has("joint_blocks"):
+        return "sd3"
+    if not lora:
+        if has("conditioner.embedders.1.model"):
+            return "sdxl"
+        if has("conditioner.embedders.0.model"):
+            return "sdxl-refiner"
+        return "sd15" if has("cond_stage_model") else "unknown"
+    # LoRA: kohya SDXL uses input/output_blocks and te1/te2; diffusers SDXL has 10-deep transformer blocks
+    # and no attention in down block 0, which SD1.5 has (along with a 4th down block).
+    if has("lora_te2_", "text_encoder_2", "input_blocks", "output_blocks", "transformer_blocks_9", "transformer_blocks.9"):
+        return "sdxl"
+    if has("down_blocks_0_attentions", "down_blocks.0.attentions", "down_blocks_3", "down_blocks.3", "lora_te_text_model"):
+        return "sd15"
+    return "unknown"
+
+
+_arch_cache = {}
+FOLDERS = ("checkpoints", "loras", "vae")
+
+
+@routes.get("/xianxia/models")
+async def models(request):
+    """Files of a model folder with their family, so the app only offers ones its SDXL graph can run."""
+    folder = request.query.get("folder", "checkpoints")
+    if folder not in FOLDERS:
+        return web.json_response({"error": f"folder must be one of {FOLDERS}"}, status=400)
+    out = []
+    for name in folder_paths.get_filename_list(folder):
+        path = folder_paths.get_full_path(folder, name)
+        if not path:
+            continue
+        key = (path, os.path.getmtime(path))
+        if key not in _arch_cache:
+            _arch_cache[key] = "unknown" if folder == "vae" else _arch(path, lora=folder == "loras")
+        out.append({"name": name, "arch": _arch_cache[key], "size": os.path.getsize(path)})
+    return web.json_response(out)
