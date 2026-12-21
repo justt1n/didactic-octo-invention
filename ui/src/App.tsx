@@ -1168,6 +1168,7 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
           onManage={() => setView('characters')}
           graphOf={(v) => buildPrompt(cfg, toSend(v))}
           sceneFile={scenes.find((j) => j.images[0] && j.params.scene === values.scene)?.images[0]}
+          onImport={importPrompt}
         />
       ),
       results: (
@@ -1193,7 +1194,6 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
           values={{ ...naturalDefaults(cfg, engine), ...ui[engine] }}
           setValues={(v) => setUi({ [engine]: v })}
           onGenerate={(b) => void enqueue(b)}
-          onImport={importPrompt}
         />
       ),
       results: (

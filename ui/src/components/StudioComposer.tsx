@@ -31,6 +31,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { BuilderPanel } from '@/components/BuilderPanel'
 import { useClashConfirm } from '@/components/ClashConfirm'
+import { WebPromptButton } from '@/components/WebPromptDialog'
 import { Chip, Composer, LevelPicker, MenuLabel, Option, RunButton, Tile, TileGrid } from '@/components/Controls'
 import { FieldRenderer, randomVariation } from '@/components/FieldRenderer'
 import { ModelPanel } from '@/components/ModelPanel'
@@ -76,6 +77,8 @@ type Props = {
   editTier: (i: number, tags: string) => Promise<void>
   /** the graph a form would be sent as (saved character applied, step forced) */
   graphOf: (v: Values) => Graph
+  /** a prompt copied from the web, with its parameters; resolves false when nothing in it was usable */
+  onImport: (text: string) => Promise<boolean>
 }
 
 /** A folded builder row's summary: labels of its picks, then its free text unless that is shown elsewhere. */
@@ -91,7 +94,7 @@ const pickedLabels = (cfg: AppConfig, b: string, values: Values, extra = true) =
 }
 
 /** Tạo ảnh: one description box, a row of quick choices, and the rest as square tiles right under it. */
-export function StudioComposer({ cfg, values, setValues, onGenerate, chars, onManage, sceneFile, editTier, graphOf }: Props) {
+export function StudioComposer({ cfg, values, setValues, onGenerate, chars, onManage, sceneFile, editTier, graphOf, onImport }: Props) {
   const [count, setCount] = useState(1)
   const [locked, setLocked] = useState(false)
   const clashAsk = useClashConfirm(cfg)
@@ -322,6 +325,8 @@ export function StudioComposer({ cfg, values, setValues, onGenerate, chars, onMa
             </>
           )}
         </Chip>
+
+        <WebPromptButton onImport={onImport} />
 
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {clash.length > 0 && (
