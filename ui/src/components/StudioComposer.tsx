@@ -33,6 +33,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { BuilderPanel } from '@/components/BuilderPanel'
 import { useClashConfirm } from '@/components/ClashConfirm'
+import { KeywordsButton } from '@/components/KeywordsDialog'
 import { WebPromptButton } from '@/components/WebPromptDialog'
 import { Chip, Composer, LevelPicker, MenuLabel, Option, RunButton, Tile, TileGrid } from '@/components/Controls'
 import { FieldRenderer, randomVariation } from '@/components/FieldRenderer'
@@ -55,7 +56,7 @@ import {
   type Graph,
   type Values,
 } from '@/lib/graph'
-import { promptsOf, tagSet } from '@/lib/prompt'
+import { dedupeTags, promptsOf, tagSet } from '@/lib/prompt'
 import { clashesOf, diversify, randomState, undrawn } from '@/lib/random'
 import { levelLabel } from '@/lib/reveal'
 
@@ -330,6 +331,14 @@ export function StudioComposer({ cfg, values, setValues, onGenerate, chars, onMa
         </Chip>
 
         <WebPromptButton onImport={onImport} />
+        <KeywordsButton
+          cfg={cfg}
+          onUse={(t) => {
+            const prev = values
+            setScene(dedupeTags([sceneText, t].filter(Boolean).join(', ')))
+            toast.success('Đã thêm tag vào mô tả cảnh', { action: { label: 'Hoàn tác', onClick: () => setValues(prev) } })
+          }}
+        />
         <Button
           variant="outline"
           className="h-8 gap-1.5"
