@@ -4,6 +4,7 @@ import {
   applyBuilder,
   aspectOf,
   applyStep,
+  blankForm,
   buildPrompt,
   builderState,
   catalogState,
@@ -319,4 +320,13 @@ test('edited option tags and base text replace app.json in the composed prompt; 
   expect(text.endsWith('jade hairpin')).toBe(true)
   // app.json's own config is not mutated
   expect(compose(cfg.builders.character, st)).toContain('rosy cheeks')
+})
+
+test('blankForm empties every prompt and puts the default negative back, keeping model and seeds', () => {
+  const d = defaults(cfg)
+  const used = { ...d, characterName: 'A', outfitName: 'B', negative: 'x', prompt_override: 'hand', 'b.scene.place': 'lake', seed: 7, variation: 3 }
+  const v = blankForm(cfg, used)
+  for (const bd of Object.values(cfg.builders)) expect(v[bd.target]).toBe(bd.base ?? '')
+  expect(Object.keys(v).filter((k) => k.startsWith('b.'))).toEqual([])
+  expect(v).toMatchObject({ characterName: '', outfitName: '', prompt_override: '', negative: d.negative, seed: 7, variation: 3, model: d.model })
 })

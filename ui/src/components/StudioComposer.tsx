@@ -9,6 +9,7 @@ import {
   Image as ImageIcon,
   Images,
   Layers,
+  RotateCcw,
   Save,
   Shirt,
   ScrollText,
@@ -37,6 +38,7 @@ import { handWritten, PromptPanel } from '@/components/PromptPanel'
 import { loadPresets, loadScenes, savePresets, saveScenes, thumbUrl, uploadToInput, viewInputUrl, type Character, type Scene } from '@/lib/comfy'
 import {
   applyBuilder,
+  blankForm,
   builderState,
   catalogState,
   lorasOf,
@@ -326,6 +328,20 @@ export function StudioComposer({ cfg, values, setValues, onGenerate, chars, onMa
               Mâu thuẫn: {clash.join(' · ')}
             </span>
           )}
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8"
+            title="Làm mới: xoá prompt nhân vật, bộ đồ, cảnh; negative về mặc định. Giữ model, seed, khung ảnh"
+            aria-label="Làm mới prompt"
+            onClick={() => {
+              const prev = values
+              setValues(blankForm(cfg, values))
+              toast.success('Đã làm mới prompt', { action: { label: 'Hoàn tác', onClick: () => setValues(prev) } })
+            }}
+          >
+            <RotateCcw />
+          </Button>
           <RunButton label={runLabel} icon={<Sparkles />} onClick={() => (askFirst ? setReview(true) : generate())} />
         </div>
       </Composer>

@@ -332,6 +332,26 @@ export function outsideParams(cfg: AppConfig): Values {
   return { ...defaults(cfg), character: '', outfit: '', scene: '', characterName: '', outfitName: '', level: level?.min ?? level?.default ?? 0, outside: true }
 }
 
+/**
+ * Tạo ảnh's reset: no saved character or outfit, no builder picks or free text (a builder's always-on base stays,
+ * reconcileBuilders would put it back anyway), no hand-written prompt, the default negative. Model, sampler,
+ * toggles, size and seeds stay.
+ */
+export function blankForm(cfg: AppConfig, values: Values): Values {
+  let v: Values = {
+    ...values,
+    characterName: '',
+    outfitName: '',
+    portrait: '',
+    randomOutfit: false,
+    prompt_override: '',
+    face_override: '',
+    negative: defaults(cfg).negative,
+  }
+  for (const b of Object.keys(cfg.builders)) v = applyBuilder(cfg.builders, b, v, {})
+  return v
+}
+
 /** Form with a builder's free text replaced, its picks kept. */
 export const withExtra = (cfg: AppConfig, b: string, values: Values, extra: string): Values =>
   applyBuilder(cfg.builders, b, values, { ...builderState(cfg.builders, b, values), extra })
