@@ -49,7 +49,7 @@ import {
   type Values,
 } from '@/lib/graph'
 import { promptsOf, tagSet } from '@/lib/prompt'
-import { randomState } from '@/lib/random'
+import { diversify, randomState } from '@/lib/random'
 import { levelLabel } from '@/lib/reveal'
 
 // presets used to live in this browser's localStorage; moved once to user/default/ on first load
@@ -133,7 +133,8 @@ export function StudioComposer({ cfg, values, setValues, onGenerate, chars, onMa
     // saved as a picked outfit, so Dùng lại brings back that exact outfit
     const one = randomState(cfg, 'outfit')
     const dress = (v: Values) => applyBuilder(cfg.builders, 'outfit', { ...v, outfitName: '', randomOutfit: false }, levels ? one : randomState(cfg, 'outfit'))
-    onGenerate(randomOutfit ? batch.map(dress) : batch)
+    const varied = values.diverse ? batch.map((v) => diversify(cfg, v)) : batch
+    onGenerate(randomOutfit ? varied.map(dress) : varied)
   }
 
   // ---- the description box: tags the rest of the form already sends, and face tags that would override the character
@@ -189,6 +190,13 @@ export function StudioComposer({ cfg, values, setValues, onGenerate, chars, onMa
         <label className="text-muted-foreground flex h-8 cursor-pointer items-center gap-1.5 text-sm" title="Bỏ chọn: mỗi ảnh một bộ đồ ngẫu nhiên">
           <input type="checkbox" className="accent-primary size-4" checked={!randomOutfit} onChange={(e) => set('randomOutfit', !e.target.checked)} />
           {randomOutfit ? 'Bộ đồ ngẫu nhiên' : 'Chọn bộ đồ'}
+        </label>
+        <label
+          className="text-muted-foreground flex h-8 cursor-pointer items-center gap-1.5 text-sm"
+          title="Mỗi ảnh bốc lại góc máy, tư thế/hành động, ánh mắt, ánh sáng, thời gian và biểu cảm; giữ nhân vật, bộ đồ, địa điểm"
+        >
+          <input type="checkbox" className="accent-primary size-4" checked={!!values.diverse} onChange={(e) => set('diverse', e.target.checked)} />
+          Đa dạng
         </label>
         {!randomOutfit && (
           <Chip title="Bộ đồ" icon={<Shirt />} label={String(values.outfitName || (freeOutfit && outfitSt.extra ? 'Tự nhập' : 'Bộ đồ tự mô tả'))} wide>
@@ -318,6 +326,7 @@ export function StudioComposer({ cfg, values, setValues, onGenerate, chars, onMa
           <DialogDescription>
             {count > 1 ? `${count} ảnh, mỗi ảnh một bố cục, cùng prompt.` : 'Sửa ở đây là sửa luôn form.'}
             {randomOutfit && ' Bộ đồ ngẫu nhiên: mỗi ảnh một bộ khác, phần trang phục dưới đây chỉ là ví dụ (trừ khi sửa tay).'}
+            {!!values.diverse && ' Đa dạng: góc máy, tư thế, ánh sáng, biểu cảm bốc lại cho từng ảnh, prompt dưới đây chỉ là ví dụ.'}
           </DialogDescription>
           <PromptPanel values={values} setValues={setValues} graphOf={graphOf} />
           <div className="flex flex-wrap items-center gap-2 border-t pt-3">

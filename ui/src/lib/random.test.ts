@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
-import { buildPrompt, type AppConfig } from './graph'
+import { buildPrompt, defaults, type AppConfig } from './graph'
 import { promptsOf } from './prompt'
-import { fixedForm, randomForm } from './random'
+import { diversify, fixedForm, randomForm } from './random'
 
 const cfg: AppConfig = JSON.parse(readFileSync(new URL('../../../app.json', import.meta.url), 'utf8'))
 // deterministic rng
-const seeded = (s: number) => () => ((s = (s * 1664525 + 1013904223) % 2 ** 32) / 2 ** 32)
+const seeded = (s: number) => () => (s = (s * 1664525 + 1013904223) % 2 ** 32) / 2 ** 32
 
 test('random forms vary, keep the user reveal level and extra prompt, and honour the picked gaze', () => {
   const forms = Array.from({ length: 200 }, (_, i) => randomForm(cfg, { level: 33, reveal_gain: 0.5, extra: 'red umbrella' }, seeded(i + 1)))
@@ -66,4 +66,17 @@ test('the fixed part of a random form has the template and pinned style but noth
   expect(text).not.toContain('red umbrella')
   expect(v.scene).toBe('')
   expect(v.level).toBe(33)
+})
+
+test('diversify redraws camera, pose/action, light and expression, keeps the rest and drops clashing typed tags', () => {
+  const base = { ...defaults(cfg), 'b.scene.place': 'lake', 'b.scene.extra': 'from below, cowboy shot, moonlight, hand on railing' }
+  const forms = Array.from({ length: 40 }, (_, i) => diversify(cfg, base, seeded(i + 1)))
+  for (const f of forms) {
+    expect(f.outfit).toBe(base.outfit)
+    expect(f['b.scene.place']).toBe('lake')
+    expect(f['b.scene.extra']).toBe('hand on railing')
+    expect(!!f['b.scene.pose'] && !!f['b.scene.action']).toBe(false)
+    expect(String(f.negative).split('eye contact').length).toBeLessThanOrEqual(2)
+  }
+  expect(new Set(forms.map((f) => f.scene)).size).toBeGreaterThan(30)
 })

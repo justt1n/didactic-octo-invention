@@ -1,4 +1,4 @@
-import { applyBuilder, defaults, type AppConfig, type BuilderState, type Values } from './graph'
+import { applyBuilder, builderState, defaults, type AppConfig, type BuilderState, type Values } from './graph'
 
 /** Attribute rules for a fully random image; everything else in the builders is picked freely. */
 // the user's target look (cinematic 2.5D CG); other styles drift away from it
@@ -117,4 +117,48 @@ export function fixedForm(cfg: AppConfig, user: Values): Values {
     ...(user.girls != null && user.girls !== ANY_GIRLS ? { girls: user.girls } : {}),
     step: 'random',
   }
+}
+
+/** What the Đa dạng switch re-draws per image; character, outfit and place stay. */
+const DIVERSE: Record<string, string[]> = { scene: ['shot', 'pose', 'action', 'gaze', 'light', 'time'], character: ['expression'] }
+
+/**
+ * The form with camera, pose or action, gaze, light, time and expression drawn again (rules of randomState).
+ * Hand-typed tags of those attributes are dropped from the free text so they don't fight the draw;
+ * tags no option knows ("hand on railing") stay. A pose and an action fight (lying + sword dance): one of the two.
+ */
+export function diversify(cfg: AppConfig, values: Values, rng: Rng = Math.random): Values {
+  let v = values
+  for (const [b, ids] of Object.entries(DIVERSE)) {
+    const bd = cfg.builders[b]
+    if (!bd) continue
+    const attrs = bd.attrs.filter((a) => ids.includes(a.id))
+    const known = new Set(attrs.flatMap((a) => a.options.flatMap((o) => o.tags.split(',').map((t) => t.trim().toLowerCase()))))
+    const drawn = randomState(cfg, b, rng)
+    const poses = attrs.find((a) => a.id === 'pose')?.options ?? []
+    if (poses.length && rng() < 0.5) {
+      delete drawn.action
+      drawn.pose = pick(poses, rng).id
+    }
+    const st = builderState(cfg.builders, b, v)
+    for (const a of ids) {
+      delete st[a]
+      if (drawn[a]) st[a] = drawn[a]
+    }
+    if (st.extra)
+      st.extra = st.extra
+        .split(',')
+        .map((t) => t.trim())
+        .filter((t) => t && !known.has(t.toLowerCase()))
+        .join(', ')
+    v = applyBuilder(cfg.builders, b, v, st)
+  }
+  const action = cfg.builders.scene?.attrs.find((a) => a.id === 'action')?.options.find((o) => o.id === v['b.scene.action'])?.tags
+  if (action) v.scene = String(v.scene).replace(action, `(${action}:${ACTION_WEIGHT})`)
+  // same as randomForm: a gaze away from the camera must not get "looking at viewer" back from the face fix
+  const candid = !!v['b.scene.gaze'] && v['b.scene.gaze'] !== 'viewer'
+  const neg = String(v.negative ?? '')
+    .replace(`, ${NO_EYE_CONTACT}`, '')
+    .replace(/,\s*$/, '')
+  return { ...v, 'toggle.candid': candid, negative: candid ? `${neg}, ${NO_EYE_CONTACT}` : neg }
 }
