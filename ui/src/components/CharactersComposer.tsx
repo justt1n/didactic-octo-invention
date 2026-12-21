@@ -206,7 +206,7 @@ function Face({ cfg, values, setValues, chars, picked, saveChars, onGenerate, se
         onChange={(t) => setValues(withExtra(cfg, 'character', values, t))}
         placeholder="Mô tả gương mặt, tóc, phụ kiện bằng tiếng Anh. Vd: gentle smile, long silver hair, jade hairpin"
       >
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {picked && (
             <Button variant="outline" className="h-9" onClick={() => onGenerate([values])} title={`Vẽ lại seed ${String(values.seed)} với mô tả hiện tại`}>
               <RefreshCw /> Vẽ lại mặt đã chọn
@@ -366,7 +366,7 @@ function Wardrobe({ cfg, values, setValues, chars, saveChars, onGenerate, trialF
             </div>
           )}
         </Chip>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <Button
             variant="ghost"
             className="h-9"
