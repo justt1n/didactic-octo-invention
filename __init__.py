@@ -132,15 +132,21 @@ def _write_tags(text, full=False):
     return _consensual(line.removeprefix("Output:").strip().rstrip("."))
 
 
-_SEXUAL = re.compile(r"\b(nude|naked|topless|bottomless|nipples?|sex|lesbian|kiss\w*|fingering|undress\w*|half-nude|half-naked)\b", re.I)
-_COERCED = re.compile(r"\b(bound|tied|restrain\w*|bondage|rope\w*|shackl\w*|handcuff\w*|chain\w*|gag\w*|tortur\w*|rape\w*|forc\w*|coerc\w*|non-?consensual|tear\w*|cry\w*|sob\w*|plead\w*|fear\w*|scared|terrified|struggl\w*|oppressive)\b", re.I)
+_SEXUAL = re.compile(
+    r"\b(nude|naked|topless|bottomless|nipples?|sex\w*|lesbian|kiss\w*|fingering|undress\w*|half-nude|half-naked|lingerie|underwear|panties|bra|cleavage|sheer|see-through|bare shoulders|seductive|sensual|erotic|lewd)\b",
+    re.I,
+)
+_COERCED = re.compile(
+    r"\b(bound|tied|restrain\w*|bondage|rope\w*|shackl\w*|handcuff\w*|chain\w*|gag\w*|tear\w*|cry\w*|sob\w*|plead\w*|fear\w*|scared|terrified|struggl\w*|oppressive)\b", re.I
+)
+_NEVER = re.compile(r"\b(tortur\w*|rape\w*|forc\w*|coerc\w*|non-?consensual|abuse\w*|assault\w*)\b", re.I)
 
 
 def _consensual(tags):
-    """The model doesn't always keep the consent rule: with nudity or sex in the tags, restraint and distress tags go."""
-    if not _SEXUAL.search(tags):
-        return tags
-    return ", ".join(t for t in (x.strip() for x in tags.split(",")) if t and not _COERCED.search(t))
+    """The model doesn't always keep the consent rule: rape / torture / coercion tags always go; with nudity, revealing clothes or sex in the tags, restraint and distress tags go too."""
+    sexual = _SEXUAL.search(tags)
+    keep = (t for t in (x.strip() for x in tags.split(",")) if t and not _NEVER.search(t))
+    return ", ".join(t for t in keep if not (sexual and _COERCED.search(t)))
 
 
 @routes.post("/xianxia/tags")
