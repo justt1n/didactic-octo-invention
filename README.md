@@ -33,6 +33,9 @@ Mở <http://127.0.0.1:8188/xianxia/>. Trên Mac Apple Silicon nên thêm `--use
 
 Giao diện đã build sẵn trong `ui/dist`, không cần Node.js để chạy.
 
+Lệnh tắt cho zsh: `studio status | free | stop | restart` (bật/tắt server, giải phóng RAM model đang chiếm mà không cần tắt).
+Cách cài và tuỳ chỉnh: [scripts/studio.zsh](scripts/studio.zsh).
+
 ## Cấu hình
 
 - `app.json`: cấu hình mặc định (graph, field, toggle, catalog nhân vật / trang phục / bối cảnh, thang độ gợi cảm). Đọc lại mỗi
