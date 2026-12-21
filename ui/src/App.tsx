@@ -29,6 +29,7 @@ import {
   EXTERNAL,
   fetchBlob,
   jobState,
+  listMeta,
   listOutputs,
   loadCharacters,
   loadFavorites,
@@ -55,6 +56,7 @@ import {
   viewUrl,
   type Character,
   type ExternalImage,
+  type PngMeta,
   type OtherJob,
   type ComfyEvent,
   type Settings,
@@ -240,6 +242,7 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
   const [jobs, setJobs] = useState<Job[]>([])
   const [preview, setPreview] = useState<string | null>(null)
   const [files, setFiles] = useState<string[]>([])
+  const [pngMeta, setPngMeta] = useState<PngMeta>({})
   // when the current `files` listing was requested: a done job older than that whose file is missing was deleted outside the app
   const [filesAt, setFilesAt] = useState(0)
   const [open, setOpen] = useState<string | null>(null)
@@ -357,6 +360,11 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
       meta[f] ??= j.params
       if (j.endedAt) times[f] ??= j.endedAt
     }
+  // images the history no longer holds (or copied in from another machine): what their PNG says
+  for (const [f, m] of Object.entries(pngMeta)) {
+    if (m.params) meta[f] ??= m.params
+    times[f] ??= m.at
+  }
 
   const deleteImages = async (fs: string[]) => {
     try {
@@ -420,9 +428,10 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
 
   const refreshGallery = useCallback(() => {
     const at = Date.now()
-    return listOutputs(cfg.output_prefix)
-      .then((fs) => {
+    return Promise.all([listOutputs(cfg.output_prefix), listMeta().catch(() => ({}))])
+      .then(([fs, m]) => {
         setFiles(fs)
+        setPngMeta(m)
         setFilesAt(at)
       })
       .catch(() => toast.error('Không tải được thư viện ảnh'))

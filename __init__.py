@@ -3,9 +3,11 @@
 Deliberately not WEB_DIRECTORY: the ComfyUI frontend auto-loads every *.js in a WEB_DIRECTORY
 as an extension, which would inject this app's bundle into the node editor.
 """
+import asyncio
 import json
 import logging
 import os
+import struct
 import time
 
 import folder_paths
@@ -59,6 +61,52 @@ async def delete(request):
             os.remove(path)
             deleted.append(name)
     return web.json_response({"deleted": deleted})
+
+
+def _png_params(path):
+    """The app_params JSON SaveImage put in a PNG's tEXt chunks (they come before the pixels), or None."""
+    try:
+        with open(path, "rb") as f:
+            if f.read(8) != b"\x89PNG\r\n\x1a\n":
+                return None
+            while True:
+                head = f.read(8)
+                if len(head) < 8:
+                    return None
+                size, kind = struct.unpack(">I4s", head)
+                if kind in (b"IDAT", b"IEND"):
+                    return None
+                data = f.read(size)
+                f.seek(4, 1)  # crc
+                if kind == b"tEXt" and data.startswith(b"app_params\0"):
+                    return json.loads(data[len(b"app_params\0"):].decode("latin-1"))
+    except (OSError, ValueError, struct.error):
+        return None
+
+
+_meta_cache = {}  # file name -> (mtime, params)
+
+
+def _scan_meta():
+    with open(os.path.join(HERE, "app.json"), encoding="utf-8") as f:
+        prefix = json.load(f)["output_prefix"]
+    result = {}
+    for e in os.scandir(folder_paths.get_output_directory()):
+        if not (e.name.startswith(prefix) and e.name.endswith(".png") and e.is_file()):
+            continue
+        mtime = e.stat().st_mtime
+        hit = _meta_cache.get(e.name)
+        if not hit or hit[0] != mtime:
+            hit = _meta_cache[e.name] = (mtime, _png_params(e.path))
+        result[e.name] = {"params": hit[1], "at": int(mtime * 1000)}
+    return result
+
+
+@routes.get("/xianxia/meta")
+async def meta(request):
+    """Params (from the PNG itself) and file time of every app image in output/: the library filters images older than
+    the history keeps, or copied in from another machine, by these."""
+    return web.json_response(await asyncio.to_thread(_scan_meta))
 
 
 @routes.get("/xianxia/progress")

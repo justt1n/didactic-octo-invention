@@ -8,7 +8,7 @@ into, where the numbers live, and what to edit to add a tier.
 | File | Role |
 |---|---|
 | `app.json` → `reveal` block | **Default** tiers (`tiers`: label, last level, tags) and weights. Reload the page after editing; no build needed. |
-| `user/default/xianxia_reveal.json` | Tiers edited in **Cài đặt → Bậc độ gợi cảm** (Settings → reveal tiers). When present it replaces `app.json`'s `reveal.tiers`. Deleting it (the "Khôi phục mặc định" / restore defaults button) goes back to the defaults. |
+| `data/user/default/xianxia_reveal.json` | Tiers edited in **Cài đặt → Bậc độ gợi cảm** (Settings → reveal tiers). When present it replaces `app.json`'s `reveal.tiers`. Deleting it (the "Khôi phục mặc định" / restore defaults button) goes back to the defaults. |
 | `app.json` → field `level` | The slider: `max` is the top of the scale (120). |
 | `app.json` → field `reveal_gain` | Weight strength, default 0.5. |
 | `ui/src/lib/reveal.ts` | Class `RevealScale`, the only place with the logic, and `revealErrors` to validate a tier list. The UI and the graph both go through it. |
@@ -101,7 +101,7 @@ See also [DISCLAIMER.md](../DISCLAIMER.md).
 ## Adding or editing tiers
 
 **Usual way:** in the UI, **Cài đặt → Bậc độ gợi cảm** (user guide: [ADD_REVEAL_TIER.md](ADD_REVEAL_TIER.md)). Edits are
-saved to `user/default/xianxia_reveal.json` through ComfyUI's userdata API.
+saved to `data/user/default/xianxia_reveal.json` through ComfyUI's userdata API.
 
 **Changing the shipped defaults:** edit `reveal.tiers` in `app.json`, each tier being `{ "label", "to", "tags" }`, then run
 the tests:

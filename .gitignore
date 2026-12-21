@@ -8,3 +8,5 @@ REVIEW.md
 CLAUDE.md
 # ComfyUI installed by scripts/setup.sh when this repo is not inside one
 /comfyui/
+# the user's data: ComfyUI user/input/output/models folders (scripts/env.sh)
+/data/

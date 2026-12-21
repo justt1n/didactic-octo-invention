@@ -39,10 +39,12 @@ echo "Installing Python packages (the first time downloads PyTorch, a few GB)...
 "$XIANXIA_PY" -m pip install -q --upgrade pip
 "$XIANXIA_PY" -m pip install -q -r "$C/requirements.txt" \
   -r "$C/custom_nodes/ComfyUI-Impact-Pack/requirements.txt" -r "$C/custom_nodes/ComfyUI-Impact-Subpack/requirements.txt"
+xianxia_data_init
+M=$XIANXIA_DATA/models
 "$XIANXIA_PY" -c "import torch; print('PyTorch', torch.__version__, '· device:', 'cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu (slow)')"
 
 dl() { # folder file url
-  local dst="$C/models/$1/$2"
+  local dst="$M/$1/$2"
   [ -s "$dst" ] && return
   mkdir -p "$(dirname "$dst")"
   echo "Downloading $2..."
@@ -55,10 +57,10 @@ dl upscale_models RealESRGAN_x4plus.pth https://github.com/xinntao/Real-ESRGAN/r
 dl upscale_models RealESRGAN_x4plus_anime_6B.pth https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.2.4/RealESRGAN_x4plus_anime_6B.pth
 
 echo
-if ls "$C/models/checkpoints/"*.safetensors >/dev/null 2>&1; then
+if ls "$M/checkpoints/"*.safetensors >/dev/null 2>&1; then
   echo "Done. Start with: scripts/run.sh"
 else
-  echo "Almost done: add an SDXL checkpoint to $C/models/checkpoints/"
+  echo "Almost done: add an SDXL checkpoint to $M/checkpoints/"
   echo "(the default is SemiRealMMv5.safetensors from Civitai; any SDXL checkpoint works, pick it in the app's Settings)."
   echo "Then start with: scripts/run.sh"
 fi

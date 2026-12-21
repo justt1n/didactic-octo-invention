@@ -13,7 +13,7 @@ generation uses ComfyUI core nodes and Impact-Pack.
 git clone https://github.com/justt1n/didactic-octo-invention.git tien-hiep-studio
 cd tien-hiep-studio
 scripts/setup.sh    # ComfyUI, extensions, Python packages, public models
-# add an SDXL checkpoint to comfyui/models/checkpoints/ (see Models)
+# add an SDXL checkpoint to data/models/checkpoints/ (see Models)
 scripts/run.sh      # then open http://127.0.0.1:8188/xianxia/
 ```
 
@@ -32,18 +32,34 @@ An NVIDIA GPU (Linux) or Apple Silicon is strongly recommended; on CPU it is ver
 
 **Already have ComfyUI?** Clone this repo into its `custom_nodes/` folder as `xianxia_app` instead
 (`git clone … ComfyUI/custom_nodes/xianxia_app`). `scripts/setup.sh` then uses that ComfyUI and its `venv` as they are:
-it adds the two extensions and the models if missing, installs packages, and never changes your ComfyUI's version. Models
-then go in your ComfyUI's `models/` folder. Your ComfyUI must be recent enough to have the `ComfyMathExpression`,
+it adds the two extensions and the models if missing, installs packages, and never changes your ComfyUI's version. Your ComfyUI must be recent enough to have the `ComfyMathExpression`,
 `StringFormat` and `PrimitiveStringMultiline` nodes (tested at commit `dd79c643`).
 
 The UI is prebuilt in `ui/dist`; running it needs no Node.js.
+
+## Your data: one folder
+
+Everything you make or add lives in `data/` inside this folder (gitignored): ComfyUI's `user/` (settings, characters,
+outfits, history, favourites, presets, and the page state: open tab, layout, filters, the form being written),
+`input/` (portraits, imported images), `output/` (the images) and `models/`. `scripts/run.sh` starts ComfyUI with
+`--user-directory`, `--input-directory`, `--output-directory` and `--models-directory` pointing there.
+
+- **Moving to another machine:** copy this whole folder (with `data/`), run `scripts/setup.sh` once there (ComfyUI,
+  extensions, packages; models are already in `data/models`), then `scripts/run.sh`. It opens as it was.
+- **First run after updating to this layout:** `run.sh` / `setup.sh` copies your ComfyUI's `user/`, `input/` and
+  `output/` into `data/` (the originals stay; delete them yourself once happy) and moves `models/` (too big to copy;
+  ComfyUI's empty model folders are restored). A folder already in `data/` is never overwritten.
+- Each image also carries its settings inside the PNG, so the library filters (step, character, search) work for every
+  image in `data/output`, not only the last 500 the history keeps.
+- `STUDIO_DATA=/path scripts/run.sh` puts the data elsewhere. Starting ComfyUI some other way (plain `python main.py`)
+  does not see `data/`.
 
 zsh shortcut: `studio status | free | stop | restart` starts / stops the server and frees the RAM held by loaded models
 without stopping it. Setup and options: [scripts/studio.zsh](scripts/studio.zsh).
 
 ## Models
 
-None ship with this repo; follow each model's license. Paths are under `comfyui/models/` (or your ComfyUI's `models/`).
+None ship with this repo; follow each model's license. Paths are under `data/models/`.
 
 | File | Folder | Used for | Added by setup.sh |
 |---|---|---|---|
@@ -61,7 +77,7 @@ generated from the code, so they always match the current version.
 
 - `app.json`: shipped defaults (graph, form fields, toggles, character / outfit / scene catalog, reveal scale). Read on every
   page load; no build needed.
-- Whatever users change in the Settings page is saved to `ComfyUI/user/default/xianxia_*.json`, never to `app.json`, so
+- Whatever users change in the Settings page is saved to `data/user/default/xianxia_*.json`, never to `app.json`, so
   `git pull` does not overwrite it.
 - `config/minor_words.json`: blocked words related to minors. Read on every page load like `app.json`; if the file is
   missing or broken the app shows an error and does not run.

@@ -97,6 +97,10 @@ export async function saveHistory(items: HistoryItem[]) {
 export async function uploadToInput(_file: string, name: string) {
   return `xianxia/${name}`
 }
+export type PngMeta = Record<string, { params: Values | null; at: number }>
+export const listMeta = async (): Promise<PngMeta> => ({})
+export const restoreLocal = async () => {}
+export const mirrorLocal = () => {}
 export async function listOutputs(prefix: string) {
   return outputs.filter((o) => o.startsWith(prefix))
 }

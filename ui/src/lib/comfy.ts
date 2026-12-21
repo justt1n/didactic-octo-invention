@@ -37,6 +37,34 @@ async function deleteUser(name: string, what: string): Promise<void> {
   if (!res.ok && res.status !== 404) throw new ComfyError(`Không xoá được ${what} (HTTP ${res.status})`)
 }
 
+/**
+ * This browser's own state (localStorage `xianxia.*`: open page, layout, filters, the form being written) mirrored into
+ * userdata, so a data folder copied to another machine opens the same. Restore fills only keys this browser lacks.
+ */
+const LOCAL_FILE = 'xianxia_local.json'
+export async function restoreLocal() {
+  try {
+    const saved = await readUser<Record<string, string>>(LOCAL_FILE, {}, 'trạng thái giao diện')
+    for (const [k, v] of Object.entries(saved)) if (k.startsWith('xianxia.') && localStorage.getItem(k) === null) localStorage.setItem(k, v)
+  } catch {
+    /* start from this browser's own state */
+  }
+}
+export function mirrorLocal(every = 5000) {
+  let last = ''
+  const tick = () => {
+    const keys = Object.keys(localStorage)
+      .filter((k) => k.startsWith('xianxia.'))
+      .sort()
+    const snap = JSON.stringify(Object.fromEntries(keys.map((k) => [k, localStorage.getItem(k)])))
+    if (snap === last) return
+    last = snap
+    writeUser(LOCAL_FILE, JSON.parse(snap), 'trạng thái giao diện').catch(() => (last = ''))
+  }
+  setInterval(tick, every)
+  addEventListener('pagehide', tick)
+}
+
 /** Reveal tiers edited in Settings; they replace app.json's reveal.tiers. null: use app.json's own. */
 export type RevealOverride = { tiers: RevealTier[] }
 export const loadReveal = () => readUser<RevealOverride | null>('xianxia_reveal.json', null, 'bậc độ gợi cảm')
@@ -207,6 +235,14 @@ export async function deleteOutputs(files: string[]): Promise<string[]> {
   const res = await fetch('/xianxia/delete', { method: 'POST', body: JSON.stringify({ files }) })
   if (!res.ok) throw new ComfyError(`Không xoá được ảnh (HTTP ${res.status})`)
   return (await res.json()).deleted
+}
+
+/** Params and file time (ms) of every app PNG, read from the PNGs by the server: covers images the history no longer holds. */
+export type PngMeta = Record<string, { params: Values | null; at: number }>
+export async function listMeta(): Promise<PngMeta> {
+  const res = await fetch('/xianxia/meta')
+  if (!res.ok) throw new ComfyError(`Không đọc được metadata ảnh (HTTP ${res.status})`)
+  return res.json()
 }
 
 export async function listOutputs(prefix: string): Promise<string[]> {

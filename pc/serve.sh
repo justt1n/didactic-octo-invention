@@ -3,7 +3,9 @@
 # Ctrl+C once the PC is done.
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
-models="$here/../../../models"
+# data/models since the data folder (scripts/env.sh); the ComfyUI one before
+models="$here/../data/models"
+[ -d "$models" ] || models="$here/../../../models"
 d=$(mktemp -d)
 for f in checkpoints/SemiRealMMv5.safetensors ultralytics/bbox/face_yolov8m.pt \
   loras/Hyper-SDXL-8steps-CFG-lora.safetensors; do

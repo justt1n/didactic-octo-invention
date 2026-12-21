@@ -15,7 +15,7 @@
 #   -f: stop even when jobs are queued (those jobs are lost). Without -f the command refuses.
 #
 # Disk caches need no manual cleanup: ComfyUI empties temp/ on every start, and the app deletes temporary uploads
-# (input/xianxia/tmp) older than 7 days. output/ holds the images you made, not a cache.
+# (data/input/xianxia/tmp) older than 7 days. data/output/ holds the images you made, not a cache.
 #
 # Starting goes through scripts/run.sh (run scripts/setup.sh once first). Options, as environment variables:
 #   STUDIO_PORT    port, default 8188
