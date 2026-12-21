@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { Brush, Dices, Heart, ImageUp, Images, Maximize, PanelLeftClose, PenLine, Shuffle, Settings2, Sparkles, UsersRound, Workflow } from 'lucide-react'
+import { Brush, Dices, Heart, ImageUp, Images, Maximize, PanelLeftClose, Shuffle, Settings2, Sparkles, UsersRound, Workflow } from 'lucide-react'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Toaster } from '@/components/ui/sonner'
 import { CharactersComposer } from '@/components/CharactersComposer'
@@ -999,7 +999,7 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
   type NavEntry = [View, React.ReactNode, string, React.ReactNode?]
   const nav: NavEntry[] = [
     ['studio', <Sparkles className={icon} aria-hidden />, 'Tạo ảnh', queue > 0 ? `${queue} chờ` : undefined],
-    ...(cfg.natural ? [['natural', <PenLine className={icon} aria-hidden />, 'Mô tả tự nhiên'] as NavEntry] : []),
+    // Mô tả tự nhiên (Z-Image / Anima) is hidden: too slow on the M1 Pro. The view still opens from Dùng lại on its old images.
     ['random', <Dices className={icon} aria-hidden />, 'Ngẫu nhiên'],
     ['characters', <UsersRound className={icon} aria-hidden />, 'Nhân vật', chars.length],
     ['edit', <Brush className={icon} aria-hidden />, 'Sửa ảnh'],

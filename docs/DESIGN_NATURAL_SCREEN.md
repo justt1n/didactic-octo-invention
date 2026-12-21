@@ -1,7 +1,7 @@
 # Design: "Mô tả tự nhiên" (natural description) screen
 
-Status: **phase 1 skeleton built** (Turbo and Anima engines, no reveal slider, English prompts); waiting for the model files and the phase 0
-measurements. A second image screen next to Tạo ảnh (create image) that runs Z-Image-Turbo from a
+Status: **hidden from the menu** (2026-12-21): phase 1 skeleton built (Turbo and Anima engines), but Anima ran ~16 s/step at 832×1216 on the M1 Pro (bf16, DiT), too slow to use; model files deleted. To bring it back: restore the nav entry in `App.tsx`
+(`natural` view) and add the model files. A second image screen next to Tạo ảnh (create image) that runs Z-Image-Turbo from a
 plain-sentence description instead of SDXL tags.
 
 ## Why a separate screen
