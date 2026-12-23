@@ -55,15 +55,24 @@ def _is_app_png(name):
 
 @routes.post("/xianxia/reveal")
 async def reveal(request):
-    """Show an app output in the OS file manager of the machine running ComfyUI, selected where the OS can."""
+    """Show an app output (or an editable config file) in the OS file manager of the machine running ComfyUI, selected where the OS can."""
     try:
         body = await request.json()
     except ValueError:
         body = None
-    name = body.get("file") if isinstance(body, dict) else None
-    if not _is_app_png(name):
+    body = body if isinstance(body, dict) else {}
+    # or one of the app's editable files, by key only (no paths from the client)
+    config = {
+        "adult_themes": os.path.join(HERE, "config", "adult_themes.json"),
+        "themes_user": os.path.join(folder_paths.get_user_directory(), "default", "xianxia_themes.json"),
+    }
+    name = body.get("file")
+    if body.get("config") in config:
+        path = config[body["config"]]
+    elif _is_app_png(name):
+        path = os.path.join(folder_paths.get_output_directory(), name)
+    else:
         return web.json_response({"error": f"not an app image: {name!r}"}, status=400)
-    path = os.path.join(folder_paths.get_output_directory(), name)
     if not os.path.isfile(path):
         return web.json_response({"error": "file not found"}, status=404)
     if sys.platform == "darwin":

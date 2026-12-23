@@ -1,11 +1,11 @@
-import { BookOpen, Plus, RotateCcw, Search, Trash2 } from 'lucide-react'
+import { BookOpen, FolderOpen, Plus, RotateCcw, Search, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { resetThemes, saveThemes } from '@/lib/comfy'
+import { resetThemes, revealConfig, saveThemes } from '@/lib/comfy'
 import type { AdultTheme, AppConfig } from '@/lib/graph'
 import { themeErrors } from '@/lib/random'
 
@@ -47,11 +47,29 @@ export function ThemesEditor(props: Props) {
         </p>
       </div>
       <p className="text-muted-foreground line-clamp-2 text-xs">{themes.map((t) => t.label).join(' · ')}</p>
-      <ThemesDialog {...props}>
-        <Button variant="outline">
-          <BookOpen /> Mở từ điển
+      <div className="flex flex-wrap gap-2">
+        <ThemesDialog {...props}>
+          <Button variant="outline">
+            <BookOpen /> Mở từ điển
+          </Button>
+        </ThemesDialog>
+        <Button variant="ghost" onClick={() => revealConfig('adult_themes').catch((e: Error) => toast.error(e.message))} title="config/adult_themes.json">
+          <FolderOpen /> Mở file trong Finder
         </Button>
-      </ThemesDialog>
+        {props.edited && (
+          <Button
+            variant="ghost"
+            onClick={() => revealConfig('themes_user').catch((e: Error) => toast.error(e.message))}
+            title="user/default/xianxia_themes.json: bản sửa trong app, được dùng thay file gốc"
+          >
+            <FolderOpen /> Mở bản đã sửa
+          </Button>
+        )}
+      </div>
+      <p className="text-muted-foreground text-xs">
+        File gốc: <code>config/adult_themes.json</code>. Sửa xong tải lại trang là áp dụng
+        {props.edited ? ', trừ khi đang dùng bản đã sửa trong app (bấm Khôi phục mặc định trong từ điển để quay về file gốc).' : '.'}
+      </p>
     </section>
   )
 }

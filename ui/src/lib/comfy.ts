@@ -262,6 +262,13 @@ export async function revealOutput(file: string): Promise<void> {
   if (!res.ok) throw new ComfyError(`Không mở được thư mục ảnh (HTTP ${res.status})`)
 }
 
+/** Show one of the app's editable files in Finder / Explorer: the shipped 18+ dictionary, or the copy edited in Settings. */
+export async function revealConfig(config: 'adult_themes' | 'themes_user'): Promise<void> {
+  const res = await fetch('/xianxia/reveal', { method: 'POST', body: JSON.stringify({ config }) })
+  if (res.status === 400) throw new ComfyError('Khởi động lại ComfyUI để dùng nút này')
+  if (!res.ok) throw new ComfyError(`Không mở được file (HTTP ${res.status})`)
+}
+
 /**
  * A Vietnamese (or mixed) description → English tags, written by a small LLM on the machine running ComfyUI: the scene
  * only (Tạo ảnh's box), or 'full', the whole image (Tạo bằng AI).
