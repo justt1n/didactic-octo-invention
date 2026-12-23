@@ -43,9 +43,10 @@ export function KeywordsButton({ cfg, onUse }: { cfg: AppConfig; onUse: (tags: s
         <DialogContent className="sm:max-w-2xl">
           <DialogTitle>Tách tag từ câu tiếng Anh</DialogTitle>
           <DialogDescription>
-            Dán câu mô tả tiếng Anh. App cắt câu thành từ khoá ngay, không dùng AI: bỏ mạo từ, giới từ, đại từ; động từ thành dạng -ing; cụm có sẵn trong từ
-            điển (vd: looking at viewer) giữ nguyên. Viết lại bằng Qwen cho tag gọn kiểu SDXL hơn (vài giây), nhưng chỉ giữ phần cảnh: tư thế, hành động, nơi
-            chốn, ánh sáng; tóc, mặt, quần áo bỏ đi vì đã có ở Nhân vật và Bộ đồ. Sửa lại nếu cần rồi thêm vào ô mô tả cảnh.
+            Dán câu mô tả tiếng Anh. App cắt câu thành tag Danbooru cho model SDXL ngay, không dùng AI: bỏ mạo từ, giới từ, đại từ; động từ thành dạng -ing; tóc
+            tách thành độ dài + màu (long hair, silver hair); cụm có sẵn (looking at viewer, over shoulder, hand on hip) giữ nguyên. Viết lại bằng Qwen cho tag
+            gọn kiểu SDXL hơn (vài giây), nhưng chỉ giữ phần cảnh: tư thế, hành động, nơi chốn, ánh sáng; tóc, mặt, quần áo bỏ đi vì đã có ở Nhân vật và Bộ đồ.
+            Sửa lại nếu cần rồi thêm vào ô mô tả cảnh.
           </DialogDescription>
           <Textarea
             className="min-h-28"
