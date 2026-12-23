@@ -448,27 +448,27 @@
           "value": "couple",
           "label": "1 cô + 1 nam",
           "set": {
-            "120.value": "(1girl, 1boy:1.2), hetero"
+            "120.value": "(1girl, 1boy:1.2), hetero, muscular male, short hair male"
           },
-          "negative": "multiple girls, 2girls, 3girls, multiple boys",
+          "negative": "multiple girls, 2girls, 3girls, multiple boys, androgynous male, feminine male, long-haired male",
           "face": "{b}, semi-realistic, detailed face, sharp focus, (detailed eyes:1.1), natural skin texture"
         },
         {
           "value": "1g2b",
           "label": "1 cô + 2 nam",
           "set": {
-            "120.value": "(1girl, 2boys:1.2), hetero, multiple boys"
+            "120.value": "(1girl, 2boys:1.2), hetero, multiple boys, muscular male, short hair male"
           },
-          "negative": "multiple girls, 2girls, 3girls, 3boys, 4boys, crowd",
+          "negative": "multiple girls, 2girls, 3girls, 3boys, 4boys, crowd, androgynous male, feminine male, long-haired male",
           "face": "{b}, semi-realistic, detailed face, sharp focus, (detailed eyes:1.1), natural skin texture"
         },
         {
           "value": "1gmb",
           "label": "1 cô + nhiều nam",
           "set": {
-            "120.value": "(1girl, multiple boys:1.2), hetero, group"
+            "120.value": "(1girl, multiple boys:1.2), hetero, group, muscular male, short hair male"
           },
-          "negative": "multiple girls, 2girls, 3girls",
+          "negative": "multiple girls, 2girls, 3girls, androgynous male, feminine male, long-haired male",
           "face": "{b}, semi-realistic, detailed face, sharp focus, (detailed eyes:1.1), natural skin texture"
         },
         {
@@ -483,9 +483,9 @@
           "value": "2g1b",
           "label": "2 cô + 1 nam",
           "set": {
-            "120.value": "(2girls, 1boy:1.2), multiple girls, hetero"
+            "120.value": "(2girls, 1boy:1.2), multiple girls, hetero, muscular male, short hair male"
           },
-          "negative": "3girls, 4girls, multiple boys, crowd",
+          "negative": "3girls, 4girls, multiple boys, crowd, androgynous male, feminine male, long-haired male",
           "face": "{b}, semi-realistic, detailed face, sharp focus, (detailed eyes:1.1), natural skin texture"
         },
         {
