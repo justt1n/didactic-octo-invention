@@ -45,7 +45,7 @@ import {
   saveTags,
   loadSettings,
   clientId,
-  otherJobs,
+  queueJobs,
   probe,
   pushInput,
   queuePrompt,
@@ -567,13 +567,14 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
   useEffect(() => {
     let last = new Set<string>()
     const poll = () =>
-      otherJobs((id) => posting.current.has(id) || jobsRef.current.some((j) => j.id === id && !j.base))
+      queueJobs()
         .then((all) => {
-          // this tab's own jobs from before a reload: tracked again as ours (same client id, so the socket gets their events)
-          const mine = all.filter((j) => j.params && j.client === clientId)
+          // a job the app queued (it carries app_params) is the app's, whichever tab sent it: after a reload this tab
+          // takes it back. Only the sending tab's socket gets its events; for the others the poll is the progress.
+          const mine = all.filter((j) => j.params)
           if (mine.length)
-            setJobs((old) => [
-              ...mine
+            setJobs((old) => {
+              const add = mine
                 .filter((j) => !old.some((x) => x.id === j.id))
                 .map(
                   (j): Job => ({
@@ -584,10 +585,23 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
                     images: [],
                     ...(j.running && { startedAt: Date.now() }),
                   }),
-                ),
-              ...old,
-            ])
-          const js = all.filter((j) => !mine.includes(j))
+                )
+              // running for another tab: no events here, so the polled step is all this tab learns
+              const step = mine.find((j) => j.running && j.client !== clientId && old.some((x) => x.id === j.id))
+              if (!add.length && !step) return old
+              const next = step
+                ? old.map((x) =>
+                    x.id === step.id ? { ...x, status: 'running' as const, startedAt: x.startedAt ?? Date.now(), node: step.node ?? x.node, value: step.value, max: step.max } : x,
+                  )
+                : old
+              return [...add, ...next]
+            })
+          // ours, open, no longer queued and not being posted: finished or dropped without an event reaching this tab
+          const gone = jobsRef.current.filter(
+            (j) => !j.base && (j.status === 'queued' || j.status === 'running') && !posting.current.has(j.id) && !all.some((q) => q.id === j.id),
+          )
+          if (gone.length) void resync('', gone)
+          const js = all.filter((j) => !j.params && !posting.current.has(j.id) && !jobsRef.current.some((x) => x.id === j.id && !x.base))
           const now = new Set(js.map((j) => j.id))
           // one finished: its image may be in the library now
           if ([...last].some((id) => !now.has(id))) void refreshGallery()
@@ -602,7 +616,7 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
     poll()
     const t = setInterval(poll, 2000)
     return () => clearInterval(t)
-  }, [refreshGallery, cfg.stages])
+  }, [refreshGallery, cfg.stages, resync])
 
   // images already copied to a remote GPU this session ("base|path")
   const pushed = useRef(new Set<string>())

@@ -167,14 +167,15 @@ export type OtherJob = {
   running: boolean
   prompt: Graph
   params?: Values
-  /** client that queued it: ours means this tab queued it before a reload */
+  /** client (tab) that queued it */
   client?: string
   node?: string | null
   value?: number
   max?: number
 }
 
-export async function otherJobs(own: (id: string) => boolean): Promise<OtherJob[]> {
+/** Everything in ComfyUI's queue, running one first, with its step when the route answers. */
+export async function queueJobs(): Promise<OtherJob[]> {
   const res = await fetch('/queue')
   if (!res.ok) throw new ComfyError(`HTTP ${res.status}`)
   const q: { queue_running: unknown[][]; queue_pending: unknown[][] } = await res.json()
@@ -182,7 +183,7 @@ export async function otherJobs(own: (id: string) => boolean): Promise<OtherJob[
     const extra = x[3] as { client_id?: string; extra_pnginfo?: { app_params?: Values } } | undefined
     return { id: String(x[1]), running, prompt: x[2] as Graph, params: extra?.extra_pnginfo?.app_params, client: extra?.client_id }
   }
-  const jobs = [...q.queue_running.map((x) => item(x, true)), ...q.queue_pending.map((x) => item(x, false))].filter((j) => !own(j.id))
+  const jobs = [...q.queue_running.map((x) => item(x, true)), ...q.queue_pending.map((x) => item(x, false))]
   const run = jobs.find((j) => j.running)
   if (run) {
     // older server code without the route: no step, the job still shows
