@@ -44,7 +44,7 @@ type Props = {
   setFilter?: (f: LibraryFilter) => void
 }
 
-export type LibraryFilter = { step: string; who: string; size?: GridSize; sort?: 'new' | 'old' }
+export type LibraryFilter = { step: string; who: string; model?: string; size?: GridSize; sort?: 'new' | 'old' }
 
 const STEP_FILTERS = [
   ['all', 'Tất cả'],
@@ -103,9 +103,17 @@ export function Gallery(p: Props) {
   ]
   // a remembered character with no image left shows everything instead of nothing
   const who = filter?.who && names.includes(filter.who) ? filter.who : ANY
+  // checkpoint files the images were made with, most used first
+  const modelCount = new Map<string, number>()
+  for (const f of files) {
+    const m = meta[f]?.model
+    if (m) modelCount.set(String(m), (modelCount.get(String(m)) ?? 0) + 1)
+  }
+  const models = [...modelCount].sort((a, b) => b[1] - a[1])
+  const model = filter?.model && modelCount.has(filter.model) ? filter.model : ANY
   const size = filter?.size ?? 'm'
   const sort = filter?.sort ?? 'new'
-  const update = (f: Partial<LibraryFilter>) => setFilter?.({ step, who, size, sort, ...f })
+  const update = (f: Partial<LibraryFilter>) => setFilter?.({ step, who, model, size, sort, ...f })
   const [query, setQuery] = useState('')
 
   // newest first by finish time; files without one (made before the history kept it) by their running number
@@ -115,6 +123,7 @@ export function Gallery(p: Props) {
   const base = sorted.filter(
     (f) =>
       (who === ANY || meta[f]?.characterName === who) &&
+      (model === ANY || meta[f]?.model === model) &&
       (!q ||
         f.toLowerCase().includes(q) ||
         SEARCHED.some((k) =>
@@ -194,6 +203,21 @@ export function Gallery(p: Props) {
                   {names.map((n) => (
                     <SelectItem key={n} value={n}>
                       {n}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            {models.length > 1 && (
+              <Select value={model} onValueChange={(m) => update({ model: m })}>
+                <SelectTrigger className="h-9 w-52" aria-label="Lọc theo model">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ANY}>Mọi model</SelectItem>
+                  {models.map(([m, n]) => (
+                    <SelectItem key={m} value={m}>
+                      {m.replace(/\.(safetensors|ckpt)$/, '')} <span className="text-muted-foreground text-xs tabular-nums">{n}</span>
                     </SelectItem>
                   ))}
                 </SelectContent>
