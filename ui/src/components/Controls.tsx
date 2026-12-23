@@ -2,6 +2,7 @@ import { Check, ChevronDown, Undo2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { FieldRenderer } from '@/components/FieldRenderer'
 import { Label } from '@/components/ui/label'
@@ -239,7 +240,7 @@ export function TileGrid({ min = '8rem', children }: { min?: string; children: R
   )
 }
 
-/** Square button showing a setting and what it holds; its controls open in a panel below the TileGrid. */
+/** Square button showing a setting and what it holds; its controls open in a panel below the TileGrid, or in a dialog (`modal`). */
 export function Tile({
   id,
   icon,
@@ -248,6 +249,7 @@ export function Tile({
   active,
   open,
   onToggle,
+  modal,
   children,
 }: {
   id: string
@@ -258,6 +260,8 @@ export function Tile({
   active?: boolean
   open: boolean
   onToggle: () => void
+  /** controls in a dialog over the page instead of a panel under the grid */
+  modal?: boolean
   children: ReactNode
 }) {
   const panel = `${id}-panel`
@@ -267,7 +271,8 @@ export function Tile({
         id={id}
         type="button"
         aria-expanded={open}
-        aria-controls={panel}
+        aria-controls={modal ? undefined : panel}
+        aria-haspopup={modal ? 'dialog' : undefined}
         onClick={onToggle}
         className={`tile flex aspect-square min-w-0 scroll-mt-4 flex-col justify-between rounded-xl border p-3 text-left transition outline-none focus-visible:ring-2 focus-visible:ring-ring ${
           open
@@ -286,18 +291,30 @@ export function Tile({
           <span className="text-muted-foreground mt-1 line-clamp-2 text-xs leading-snug break-words">{summary || 'Chưa chọn'}</span>
         </span>
       </button>
-      {open && (
-        // order-last: below every tile of the grid, whatever row this tile sits in
-        <div id={panel} role="region" aria-labelledby={id} className="tile-panel bg-card order-last col-span-full space-y-3 rounded-xl border p-4">
-          <div className="flex items-center gap-2">
-            <span className="text-primary [&_svg]:size-4">{icon}</span>
-            <h3 className="flex-1 text-sm font-medium">{title}</h3>
-            <Button variant="ghost" size="icon" className="size-7" onClick={onToggle} aria-label={`Đóng ${title}`}>
-              <X />
-            </Button>
+      {modal ? (
+        <Dialog open={open} onOpenChange={(o) => !o && onToggle()}>
+          <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl" aria-describedby={undefined}>
+            <DialogTitle className="flex items-center gap-2 pr-8 text-base">
+              <span className="text-primary [&_svg]:size-4">{icon}</span>
+              {title}
+            </DialogTitle>
+            <div className="space-y-3">{children}</div>
+          </DialogContent>
+        </Dialog>
+      ) : (
+        open && (
+          // order-last: below every tile of the grid, whatever row this tile sits in
+          <div id={panel} role="region" aria-labelledby={id} className="tile-panel bg-card order-last col-span-full space-y-3 rounded-xl border p-4">
+            <div className="flex items-center gap-2">
+              <span className="text-primary [&_svg]:size-4">{icon}</span>
+              <h3 className="flex-1 text-sm font-medium">{title}</h3>
+              <Button variant="ghost" size="icon" className="size-7" onClick={onToggle} aria-label={`Đóng ${title}`}>
+                <X />
+              </Button>
+            </div>
+            {children}
           </div>
-          {children}
-        </div>
+        )
       )}
     </>
   )

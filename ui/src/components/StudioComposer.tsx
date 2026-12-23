@@ -108,11 +108,8 @@ export function StudioComposer({ cfg, values, setValues, onGenerate, chars, onMa
   const [review, setReview] = useState(false)
   const [askFirst, setAskFirstRaw] = useState(() => localStorage.getItem(ASK_KEY) !== '0')
   const setAskFirst = (on: boolean) => (setAskFirstRaw(on), localStorage.setItem(ASK_KEY, on ? '1' : '0'))
-  // opened from a chip menu: open the tile and bring it into view
-  const showTile = (id: string) => {
-    setTile(id)
-    requestAnimationFrame(() => document.getElementById(`tile-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
-  }
+  // opened from a chip menu: the tile's dialog
+  const showTile = setTile
   const set = (id: string, v: string | number | boolean) => setValues({ ...values, [id]: v })
   const sceneB = Object.keys(cfg.builders).find((id) => cfg.builders[id].target === 'scene')
 
@@ -507,6 +504,7 @@ function MoreOptions({
     id: `tile-${id}`,
     open: tile === id,
     onToggle: () => setTile(tile === id ? null : id),
+    modal: true,
   })
   const set = (id: string, v: string | number | boolean) => setValues({ ...values, [id]: v })
 
