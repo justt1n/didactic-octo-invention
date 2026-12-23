@@ -58,7 +58,7 @@ import {
   type Values,
 } from '@/lib/graph'
 import { dedupeTags, promptsOf, tagSet } from '@/lib/prompt'
-import { clashesOf, diversify, randomState, undrawn } from '@/lib/random'
+import { clashesOf, diversify, randomState, undrawn, withTheme } from '@/lib/random'
 import { levelLabel } from '@/lib/reveal'
 
 // presets used to live in this browser's localStorage; moved once to user/default/ on first load
@@ -383,6 +383,23 @@ export function StudioComposer({ cfg, values, setValues, onGenerate, chars, onMa
             toast.success('Đã thêm tag vào mô tả cảnh', { action: { label: 'Hoàn tác', onClick: () => setValues(prev) } })
           }}
         />
+        <Button
+          variant="outline"
+          className="h-8 gap-1.5"
+          disabled={!cfg.adult_themes?.length}
+          title="Bốc một chủ đề trong từ điển 18+: tag của nó vào mô tả cảnh, thay bộ đồ / địa điểm / tư thế nếu chủ đề tự mô tả, tắt tag độ hở. Bấm lại để bốc chủ đề khác"
+          onClick={() => {
+            const all = cfg.adult_themes ?? []
+            const others = all.filter((t) => t.tags !== values.theme_tags)
+            const pool = others.length ? others : all
+            const theme = pool[Math.floor(Math.random() * pool.length)]
+            const prev = values
+            setValues(withTheme(cfg, values, theme))
+            toast.success(`Chủ đề: ${theme.label}`, { action: { label: 'Hoàn tác', onClick: () => setValues(prev) } })
+          }}
+        >
+          <Dices /> Chủ đề 18+ ngẫu nhiên
+        </Button>
         <Button
           variant="outline"
           className="h-8 gap-1.5"

@@ -1,5 +1,5 @@
 import { tagSet } from './prompt'
-import { applyBuilder, builderState, defaults, type AdultTheme, type AppConfig, type BuilderState, type Values } from './graph'
+import { applyBuilder, builderState, defaults, withExtra, type AdultTheme, type AppConfig, type BuilderState, type Values } from './graph'
 import { minorWordsIn } from './reveal'
 
 /** Attribute rules for a fully random image; everything else in the builders is picked freely. */
@@ -183,6 +183,32 @@ export function parseThemes(file: unknown): AdultTheme[] {
   errs.push(...themeErrors(themes))
   if (errs.length) throw new Error(`config/adult_themes.json: ${errs.join(' ')}`)
   return themes
+}
+
+/**
+ * The Tạo ảnh form with an 18+ theme (button "Chủ đề 18+ ngẫu nhiên"): what the theme replaces is cleared, its tags
+ * lead the scene text, reveal tags off when it says so. A theme that sets the place takes over the whole scene text
+ * (the typed place, pose and action would fight it); one that only sets pose and action goes in front of it, in place of
+ * the theme put there before (`theme_tags`).
+ */
+export function withTheme(cfg: AppConfig, values: Values, theme: AdultTheme): Values {
+  const drop = theme.replaces ?? []
+  let v: Values = { ...values }
+  for (const b of Object.keys(cfg.builders)) {
+    const attrs = drop.filter((d) => d.startsWith(`${b}.`)).map((d) => d.split('.')[1])
+    if (!drop.includes(b) && !attrs.length) continue
+    const st = drop.includes(b) ? {} : builderState(cfg.builders, b, v)
+    for (const a of attrs) delete st[a]
+    v = applyBuilder(cfg.builders, b, v, st)
+  }
+  if (drop.includes('outfit')) v = { ...v, outfitName: '', randomOutfit: false }
+  const sceneB = Object.keys(cfg.builders).find((id) => cfg.builders[id].target === 'scene')
+  const text = sceneB ? (builderState(cfg.builders, sceneB, v).extra ?? '') : String(v.scene ?? '')
+  const prev = String(values.theme_tags ?? '')
+  const rest = drop.includes('scene.place') ? '' : prev && text.startsWith(prev) ? text.slice(prev.length).replace(/^,\s*/, '') : text
+  const scene = [theme.tags, rest].filter(Boolean).join(', ')
+  v = sceneB ? withExtra(cfg, sceneB, v, scene) : { ...v, scene }
+  return { ...v, theme_tags: theme.tags, ...(theme.reveal === false ? { 'toggle.reveal': false } : {}) }
 }
 
 /** Problems with an 18+ theme list, worded for the person editing it; empty when it is usable. */

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { applyBuilder, buildPrompt, builderState, defaults, type AppConfig } from './graph'
 import { promptsOf } from './prompt'
-import { ANY_THEME, CLASHES, parseThemes, themeErrors, clashesOf, diversify, fixedForm, randomForm, undrawn } from './random'
+import { ANY_THEME, CLASHES, parseThemes, themeErrors, withTheme, clashesOf, diversify, fixedForm, randomForm, undrawn } from './random'
 import { minorWordsIn } from './reveal'
 
 const read = (f: string) => JSON.parse(readFileSync(new URL(`../../../${f}`, import.meta.url), 'utf8'))
@@ -161,4 +161,29 @@ test('the theme file: replaces presets expand, reveal defaults off, a bad file i
   expect(() => parseThemes({ themes: [{ id: 'a', label: 'A', tags: 'nude', replaces: 'nope' }] })).toThrow('nope')
   expect(() => parseThemes({ themes: [{ id: 'a', label: 'A', tags: 'nude, schoolgirl' }] })).toThrow('schoolgirl')
   expect(() => parseThemes({})).toThrow('themes')
+})
+
+test('a theme put on the Tạo ảnh form clears what it replaces and leads the scene text', () => {
+  const themes = cfg.adult_themes!
+  const sceneB = Object.keys(cfg.builders).find((id) => cfg.builders[id].target === 'scene')!
+  const typed = (v: typeof form) => builderState(cfg.builders, sceneB, v).extra ?? ''
+  const form = applyBuilder(cfg.builders, sceneB, { ...defaults(cfg), outfitName: 'X' }, { place: 'palace', pose: 'standing', extra: 'red umbrella' })
+  const onsen = withTheme(
+    cfg,
+    form,
+    themes.find((t) => t.id === 'onsen')!,
+  )
+  expect(typed(onsen)).toBe(themes.find((t) => t.id === 'onsen')!.tags) // place theme: the typed scene goes
+  expect(onsen['b.scene.place'] ?? '').toBe('')
+  expect(onsen['b.scene.pose'] ?? '').toBe('')
+  expect(onsen.outfitName).toBe('')
+  expect(onsen['toggle.reveal']).toBe(false)
+  // pose-only themes keep the place and the typed text, and replace each other
+  const lift = themes.find((t) => t.id === 'lift')!
+  const pull = themes.find((t) => t.id === 'pull')!
+  const a = withTheme(cfg, form, lift)
+  expect(a['b.scene.place']).toBe('palace')
+  expect(a.outfitName).toBe('X')
+  expect(typed(a)).toBe(`${lift.tags}, red umbrella`)
+  expect(typed(withTheme(cfg, a, pull))).toBe(`${pull.tags}, red umbrella`)
 })
