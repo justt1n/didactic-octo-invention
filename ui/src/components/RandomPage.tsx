@@ -1,14 +1,15 @@
 import { Dices, Wand2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { LevelPicker, Pills, PromptBox, RunButton } from '@/components/Controls'
-import { FileField } from '@/components/ModelPanel'
+import { ok, shortModel, useFiles } from '@/components/ModelPanel'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { Character } from '@/lib/comfy'
 import type { AppConfig, Values } from '@/lib/graph'
-import { ANY_GIRLS } from '@/lib/random'
+import { ANY_GIRLS, ANY_MODEL, ANY_THEME } from '@/lib/random'
 
 const ANY = '__random__'
+const OFF = '__off__'
 
 const COUNTS = [1, 4, 8, 16]
 
@@ -39,6 +40,9 @@ export function RandomPage({ cfg, editTier, chars, values, setValues, onGenerate
   const size = cfg.fields.find((f) => f.id === 'size')
   const model = cfg.fields.find((f) => f.id === 'model')
   const char = chars.some((c) => c.name === values.char) ? String(values.char) : ANY
+  const models = (useFiles('checkpoints') ?? []).filter((m) => ok(m))
+  const themes = cfg.adult_themes ?? []
+  const theme = values.theme === ANY_THEME || themes.some((t) => t.id === values.theme) ? String(values.theme) : OFF
   return (
     <div className="space-y-5">
       <p className="text-muted-foreground text-sm">
@@ -89,9 +93,41 @@ export function RandomPage({ cfg, editTier, chars, values, setValues, onGenerate
           onChange={(s) => setValues({ ...values, size: s === ANY ? '' : s })}
         />
       )}
-      {model && (
-        <div className="w-full max-w-md">
-          <FileField f={model} value={String(values.model ?? '')} onChange={(m) => setValues({ ...values, model: m })} empty={`Mặc định (${model.default})`} />
+      {model && models.length > 0 && (
+        <Pills
+          label="Model"
+          options={[
+            { value: '', label: `Mặc định (${shortModel(String(model.default))})`, title: String(model.default) },
+            ...models.map((m) => ({ value: m.name, label: shortModel(m.name), title: m.name })),
+            ...(models.length > 1 ? [{ value: ANY_MODEL, label: 'Ngẫu nhiên', title: 'Mỗi ảnh bốc một model' }] : []),
+          ]}
+          value={values.model === ANY_MODEL || models.some((m) => m.name === values.model) ? String(values.model) : ''}
+          onChange={(m) => setValues({ ...values, model: m })}
+        />
+      )}
+      {themes.length > 0 && (
+        <div className="space-y-2">
+          <Label htmlFor="random-theme">Chủ đề 18+</Label>
+          <Select value={theme} onValueChange={(t) => setValues({ ...values, theme: t === OFF ? '' : t })}>
+            <SelectTrigger id="random-theme" className="w-64">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={OFF}>Tắt</SelectItem>
+              <SelectItem value={ANY_THEME}>Ngẫu nhiên (mỗi ảnh một chủ đề)</SelectItem>
+              {themes.map((t) => (
+                <SelectItem key={t.id} value={t.id}>
+                  {t.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {theme !== OFF && (
+            <p className="text-muted-foreground text-xs">
+              Chủ đề tự đặt độ hở, nên thanh độ gợi cảm bên dưới không áp dụng. Chủ đề thay luôn trang phục, địa điểm, tư thế nếu nó tự mô tả những phần đó; góc
+              máy, ánh sáng, ánh mắt vẫn bốc ngẫu nhiên. Sửa danh sách ở mục adult_themes trong app.json.
+            </p>
+          )}
         </div>
       )}
       <LevelPicker cfg={cfg} values={values} setValues={setValues} editTier={editTier} />

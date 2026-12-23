@@ -15,7 +15,8 @@ import { ExternalImages, SourceChoices, SourceInPanel, type ImageSource } from '
 import { ExternalDrop, ExternalGrid, type ExternalTool } from '@/components/ExternalPage'
 import { UpscalePage, type UpscaleRequest } from '@/components/UpscalePage'
 import { VaryPage, type VaryRequest } from '@/components/VaryPage'
-import { fixedForm, randomForm } from '@/lib/random'
+import { ANY_MODEL, fixedForm, randomForm } from '@/lib/random'
+import { ok as okModel } from '@/components/ModelPanel'
 import { promptsOf, tagSet } from '@/lib/prompt'
 import type { EditRequest } from '@/components/EditPanel'
 import { Gallery, type LibraryFilter } from '@/components/Gallery'
@@ -933,10 +934,13 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
   const generateRandom = async (n: number) => {
     const c = chars.find((x) => x.name === randomVals.char)
     const toggles = Object.fromEntries(Object.entries(randomMode?.toggles ?? {}).map(([t, on]) => [`toggle.${t}`, on]))
+    // Model "Ngẫu nhiên": each image draws one of the SDXL checkpoints
+    const models = randomVals.model === ANY_MODEL ? (await listModels()).filter((m) => okModel(m)).map((m) => m.name) : []
     const one = () => {
       const drawn = randomForm(cfg, randomVals)
+      const model = models.length ? models[Math.floor(Math.random() * models.length)] : randomVals.model === ANY_MODEL ? '' : randomVals.model
       // a model picked on the page brings its own steps / CFG / sampler, like switching it in Tạo ảnh
-      const v = randomVals.model ? withModelPrefs(drawn, { ...drawn, model: randomVals.model }, readModelPrefs(), cfg.model_presets)[0] : drawn
+      const v = model ? withModelPrefs(drawn, { ...drawn, model }, readModelPrefs(), cfg.model_presets)[0] : drawn
       // a saved character keeps its face (seed + description); only the layout varies
       const form = c
         ? {

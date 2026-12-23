@@ -20,6 +20,207 @@
       }
     }
   ],
+  "_adult_themes_doc": "Ngẫu nhiên tab, Chủ đề 18+: each image draws one theme (or the picked one). tags lead the scene prompt; replaces = what the theme sets itself and is not drawn (a builder, or builder.attr); reveal false = reveal tags off. Adult subjects only: the template keeps \"mature female, adult woman\" and config/minor_words.json still filters every prompt; no school or youth terms here.",
+  "adult_themes": [
+    {
+      "id": "onsen",
+      "label": "Tắm suối nóng",
+      "tags": "(completely nude:1.1), nipples, onsen, hot spring, partially submerged, sitting in water, steam, wet hair, water droplets, rocks",
+      "replaces": [
+        "outfit",
+        "scene.place",
+        "scene.action",
+        "scene.pose"
+      ],
+      "reveal": false
+    },
+    {
+      "id": "tub",
+      "label": "Bồn tắm gỗ",
+      "tags": "(completely nude:1.1), nipples, bathing, wooden bathtub, flower petals on water, steam, wet hair, indoors, paper lantern",
+      "replaces": [
+        "outfit",
+        "scene.place",
+        "scene.action",
+        "scene.pose",
+        "scene.weather"
+      ],
+      "reveal": false
+    },
+    {
+      "id": "waterfall",
+      "label": "Dưới thác",
+      "tags": "(completely nude:1.1), nipples, standing in water, under waterfall, wet hair, water droplets, splashing, forest",
+      "replaces": [
+        "outfit",
+        "scene.place",
+        "scene.action",
+        "scene.pose"
+      ],
+      "reveal": false
+    },
+    {
+      "id": "lotus",
+      "label": "Tắm hồ sen",
+      "tags": "(completely nude:1.1), nipples, skinny dipping, lotus pond, lotus flowers, partially submerged, wet hair",
+      "replaces": [
+        "outfit",
+        "scene.place",
+        "scene.action",
+        "scene.pose"
+      ],
+      "reveal": false
+    },
+    {
+      "id": "stream",
+      "label": "Bên suối hoa đào",
+      "tags": "(completely nude:1.1), nipples, sitting on rock, by stream, peach blossoms, falling petals, barefoot, feet in water",
+      "replaces": [
+        "outfit",
+        "scene.place",
+        "scene.action",
+        "scene.pose"
+      ],
+      "reveal": false
+    },
+    {
+      "id": "bed",
+      "label": "Giường lụa",
+      "tags": "(completely nude:1.1), nipples, lying on back, on bed, silk sheets, canopy bed, messy hair, arm above head, indoors",
+      "replaces": [
+        "outfit",
+        "scene.place",
+        "scene.action",
+        "scene.pose",
+        "scene.weather"
+      ],
+      "reveal": false
+    },
+    {
+      "id": "stomach",
+      "label": "Nằm sấp",
+      "tags": "(completely nude:1.1), lying on stomach, on bed, ass, feet up, crossed ankles, looking back, silk sheets, indoors",
+      "replaces": [
+        "outfit",
+        "scene.place",
+        "scene.action",
+        "scene.pose",
+        "scene.weather"
+      ],
+      "reveal": false
+    },
+    {
+      "id": "spread",
+      "label": "Nằm dang chân",
+      "tags": "(completely nude:1.1), nipples, pussy, lying on back, spread legs, on bed, silk sheets, indoors",
+      "replaces": [
+        "outfit",
+        "scene.place",
+        "scene.action",
+        "scene.pose",
+        "scene.weather"
+      ],
+      "reveal": false
+    },
+    {
+      "id": "mirror",
+      "label": "Trước gương",
+      "tags": "(completely nude:1.1), nipples, standing, mirror, reflection, hand in own hair, bedroom, indoors",
+      "replaces": [
+        "outfit",
+        "scene.place",
+        "scene.action",
+        "scene.pose",
+        "scene.weather"
+      ],
+      "reveal": false
+    },
+    {
+      "id": "meditate",
+      "label": "Thiền khoả thân",
+      "tags": "(completely nude:1.1), nipples, meditating, lotus position, sitting, qi aura, floating hair, cave",
+      "replaces": [
+        "outfit",
+        "scene.place",
+        "scene.action",
+        "scene.pose",
+        "scene.weather"
+      ],
+      "reveal": false
+    },
+    {
+      "id": "robe",
+      "label": "Áo choàng mở",
+      "tags": "open robe, silk robe, robe slipping off shoulders, nude under clothes, nipples, navel, standing",
+      "replaces": [
+        "outfit",
+        "scene.action",
+        "scene.pose"
+      ],
+      "reveal": false
+    },
+    {
+      "id": "undress",
+      "label": "Đang thay đồ",
+      "tags": "undressing, pulling off robe, clothes around waist, topless, nipples, bare back, looking back, standing",
+      "replaces": [
+        "scene.action",
+        "scene.pose"
+      ],
+      "reveal": false
+    },
+    {
+      "id": "towel",
+      "label": "Sau khi tắm",
+      "tags": "naked towel, towel slipping, cleavage, wet hair, steam, bathhouse, indoors",
+      "replaces": [
+        "outfit",
+        "scene.place",
+        "scene.action",
+        "scene.pose",
+        "scene.weather"
+      ],
+      "reveal": false
+    },
+    {
+      "id": "dudou",
+      "label": "Chỉ mặc yếm",
+      "tags": "red dudou, (bottomless:1.1), bare legs, kneeling on bed, indoors",
+      "replaces": [
+        "outfit",
+        "scene.place",
+        "scene.action",
+        "scene.pose",
+        "scene.weather"
+      ],
+      "reveal": false
+    },
+    {
+      "id": "lingerie",
+      "label": "Nội y ren",
+      "tags": "lingerie, lace bra, lace panties, garter belt, lace thighhighs, sitting on bed, indoors",
+      "replaces": [
+        "outfit",
+        "scene.place",
+        "scene.action",
+        "scene.pose",
+        "scene.weather"
+      ],
+      "reveal": false
+    },
+    {
+      "id": "rain",
+      "label": "Ướt mưa xuyên thấu",
+      "tags": "wet clothes, see-through, clothes clinging to body, nipples visible through clothes, rain, standing, outdoors, courtyard",
+      "replaces": [
+        "scene.place",
+        "scene.action",
+        "scene.pose",
+        "scene.weather"
+      ],
+      "reveal": false
+    }
+  ],
   "reveal": {
     "tiers": [
       {

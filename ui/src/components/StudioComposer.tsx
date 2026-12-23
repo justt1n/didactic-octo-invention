@@ -2,6 +2,7 @@ import {
   Bookmark,
   Clapperboard,
   Cpu,
+  Dices,
   Download,
   Flame,
   Frame,
@@ -37,7 +38,7 @@ import { KeywordsButton } from '@/components/KeywordsDialog'
 import { WebPromptButton } from '@/components/WebPromptDialog'
 import { Chip, Composer, LevelPicker, MenuLabel, Option, RunButton, Tile, TileGrid } from '@/components/Controls'
 import { FieldRenderer, randomVariation } from '@/components/FieldRenderer'
-import { ModelPanel } from '@/components/ModelPanel'
+import { ModelPanel, ok as okModel, shortModel, useFiles } from '@/components/ModelPanel'
 import { handWritten, PromptPanel } from '@/components/PromptPanel'
 import { loadPresets, loadScenes, savePresets, saveScenes, thumbUrl, uploadToInput, viewInputUrl, writeTags, type Character, type Scene } from '@/lib/comfy'
 import {
@@ -129,6 +130,9 @@ export function StudioComposer({ cfg, values, setValues, onGenerate, chars, onMa
   const girls = cfg.fields.find((f) => f.id === 'girls')
   const sizeLabel = size?.options?.find((o) => o.value === values.size)?.label.split(' ')[0] ?? 'Khung'
   const mode = cfg.modes.find((m) => Object.entries(m.toggles).every(([t, on]) => values[`toggle.${t}`] === on))
+  const models = (useFiles('checkpoints') ?? []).filter((m) => okModel(m))
+  const seedField = cfg.fields.find((f) => f.id === 'seed')
+  const variation = cfg.fields.find((f) => f.id === 'variation')
 
   // ---- generate: N images, each its own layout unless the layout is locked
   const generate = (levels?: number[]) => {
@@ -296,6 +300,49 @@ export function StudioComposer({ cfg, values, setValues, onGenerate, chars, onMa
           </Chip>
         )}
 
+        {models.length > 0 && (
+          <Chip title="Model" icon={<Cpu />} label={shortModel(String(values.model || ''))}>
+            {(close) => (
+              <>
+                {models.map((m) => (
+                  <Option key={m.name} on={values.model === m.name} onClick={() => (set('model', m.name), close())}>
+                    <span className="truncate" title={m.name}>
+                      {m.name.replace(/\.safetensors$/, '')}
+                    </span>
+                  </Option>
+                ))}
+                <div className="mt-1 border-t pt-1">
+                  <Option onClick={() => (close(), showTile('model'))}>LoRA, sampler…</Option>
+                </div>
+              </>
+            )}
+          </Chip>
+        )}
+
+        <Chip title="Seed" icon={<Dices />} label={`Seed ${String(values.seed)}${locked ? ` · khoá ${String(values.variation)}` : ''}`} wide>
+          {() => (
+            <div className="space-y-3 p-2">
+              {char ? (
+                <p className="text-muted-foreground text-xs">
+                  Gương mặt theo {char.name} (seed {String(values.seed)}). Đổi gương mặt ở trang Nhân vật.
+                </p>
+              ) : (
+                seedField && <FieldRenderer cfg={cfg} field={seedField} value={Number(values.seed)} onChange={(v) => set('seed', v)} />
+              )}
+              {variation && (
+                <FieldRenderer
+                  cfg={cfg}
+                  field={variation}
+                  value={Number(values.variation)}
+                  onChange={(v) => set('variation', v)}
+                  seedLocked={locked}
+                  onSeedLock={setLocked}
+                />
+              )}
+            </div>
+          )}
+        </Chip>
+
         <Chip title="Chất lượng" icon={<Gauge />} label={mode?.label ?? 'Tuỳ chỉnh'}>
           {(close) =>
             cfg.modes.map((m) => (
@@ -415,8 +462,6 @@ export function StudioComposer({ cfg, values, setValues, onGenerate, chars, onMa
           setValues={setValues}
           sceneB={sceneB}
           hasChar={!!char}
-          locked={locked}
-          setLocked={setLocked}
           sceneFile={sceneFile}
           onSweep={generate}
           tile={tile}
@@ -437,8 +482,6 @@ function MoreOptions({
   setValues,
   sceneB,
   hasChar,
-  locked,
-  setLocked,
   sceneFile,
   onSweep,
   tile,
@@ -452,8 +495,6 @@ function MoreOptions({
   setValues: (v: Values) => void
   sceneB?: string
   hasChar: boolean
-  locked: boolean
-  setLocked: (l: boolean) => void
   sceneFile?: string
   onSweep: (levels: number[]) => void
   tile: string | null
@@ -549,7 +590,6 @@ function MoreOptions({
     .split(/[,\s]+/)
     .map(Number)
     .filter((n) => n >= 1)
-  const variation = cfg.fields.find((f) => f.id === 'variation')
   const advanced = cfg.fields.filter((f) => f.group === 'advanced')
 
   const on = cfg.toggles.filter((t) => !t.hidden && toggleOn(t, values)).map((t) => t.label.replace(/\s*\(.*\)$/, ''))
@@ -580,22 +620,7 @@ function MoreOptions({
         </Tile>
       )}
 
-      <Tile
-        {...fold('post')}
-        icon={<SlidersHorizontal />}
-        title="Hậu kỳ & thông số"
-        summary={[...on, locked ? `khoá bố cục ${values.variation}` : ''].filter(Boolean).join(' · ') || 'Tắt hết'}
-      >
-        {variation && (
-          <FieldRenderer
-            cfg={cfg}
-            field={variation}
-            value={Number(values.variation)}
-            onChange={(v) => set('variation', v)}
-            seedLocked={locked}
-            onSeedLock={setLocked}
-          />
-        )}
+      <Tile {...fold('post')} icon={<SlidersHorizontal />} title="Hậu kỳ & thông số" summary={on.join(' · ') || 'Tắt hết'}>
         {cfg.toggles
           .filter((t) => !t.hidden)
           .map((t) => (

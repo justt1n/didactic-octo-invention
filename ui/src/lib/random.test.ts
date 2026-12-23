@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { applyBuilder, buildPrompt, builderState, defaults, type AppConfig } from './graph'
 import { promptsOf } from './prompt'
-import { CLASHES, clashesOf, diversify, fixedForm, randomForm, undrawn } from './random'
+import { ANY_THEME, CLASHES, clashesOf, diversify, fixedForm, randomForm, undrawn } from './random'
+import { minorWordsIn, setMinorWords } from './reveal'
 
 const cfg: AppConfig = JSON.parse(readFileSync(new URL('../../../app.json', import.meta.url), 'utf8'))
 // deterministic rng
@@ -112,4 +113,30 @@ test('semi-random warns only about picks that stay: a redrawn gaze never clashes
   const dreamy = applyBuilder(cfg.builders, 'scene', v, { ...builderState(cfg.builders, 'scene', v), gaze: 'dreamy' })
   expect(clashesOf(cfg, dreamy).length).toBeGreaterThan(0)
   expect(clashesOf(cfg, undrawn(cfg, dreamy))).toEqual([])
+})
+
+test('18+ themes lead the scene, replace what they describe, turn the reveal tags off, and stay adult-only', () => {
+  setMinorWords(JSON.parse(readFileSync(new URL('../../../config/minor_words.json', import.meta.url), 'utf8')))
+  const themes = cfg.adult_themes ?? []
+  expect(themes.length).toBeGreaterThan(10)
+  for (const t of themes) {
+    expect(minorWordsIn(t.tags)).toEqual([])
+    expect(t.tags).not.toMatch(/\b(?:school|student|teen|young|petite|flat chest)/i)
+  }
+  // seeds spread out: this LCG's first draw (the theme) barely moves for neighbouring seeds
+  const forms = Array.from({ length: 100 }, (_, i) => randomForm(cfg, { theme: ANY_THEME, extra: 'red umbrella' }, seeded(i * 7919 + 1)))
+  expect(new Set(forms.map((f) => String(f.random_caption).split(' · ')[0])).size).toBeGreaterThan(8)
+  for (const f of forms) {
+    const t = themes.find((x) => String(f.scene).startsWith(x.tags))!
+    expect(t).toBeDefined()
+    expect(String(f.scene).endsWith(', red umbrella')).toBe(true)
+    expect(f['toggle.reveal']).toBe(false)
+    for (const r of t.replaces ?? []) {
+      if (r === 'outfit') expect(f.outfit).toBe('')
+      else expect(f[`b.${r}`] ?? '').toBe('')
+    }
+    expect(String(buildPrompt(cfg, f)['30'].inputs.f_string)).toMatch(/adult woman/)
+  }
+  // no theme: as before
+  expect(randomForm(cfg, {}, seeded(1)).scene).toBe(randomForm(cfg, { theme: '' }, seeded(1)).scene)
 })

@@ -19,11 +19,13 @@ const ARCH: Record<string, string> = {
   anima: 'Anima: cần graph khác',
 }
 /** a file the field's graph can load: its family (default SDXL), or a file whose family is not known */
-const ok = (m: ModelInfo, family = 'sdxl') => family === 'any' || m.arch === family || m.arch === 'unknown'
+export const ok = (m: ModelInfo, family = 'sdxl') => family === 'any' || m.arch === family || m.arch === 'unknown'
+/** short checkpoint name for a pill or chip: "AWF_blend6040_illustrious.safetensors" → "AWF" */
+export const shortModel = (name: string) => name.replace(/\.safetensors$/, '').split(/[_ ]/)[0].slice(0, 20)
 const gb = (n?: number) => (!n ? '' : n > 2 ** 30 ? ` · ${(n / 2 ** 30).toFixed(1)} GB` : ` · ${Math.round(n / 2 ** 20)} MB`)
 const selectCls = 'bg-background h-9 w-full min-w-0 rounded-md border px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
-function useFiles(folder: string) {
+export function useFiles(folder: string) {
   const [files, setFiles] = useState<ModelInfo[] | null>(null)
   useEffect(() => {
     listModels(folder)

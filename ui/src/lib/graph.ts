@@ -79,7 +79,15 @@ export type AppConfig = {
   workflow: Graph
   /** shipped per-model settings: a model never tuned here gets `values` when its file name contains a `match` word */
   model_presets?: { match: string[]; values: Values }[]
+  /** Ngẫu nhiên tab's 18+ dictionary (lib/random.ts randomForm) */
+  adult_themes?: AdultTheme[]
 }
+
+/**
+ * One 18+ theme of the random tab: `tags` lead the scene prompt; what it `replaces` (a builder like "outfit", or
+ * "scene.place") is not drawn; `reveal: false` turns the reveal tags off when the theme sets the nudity itself.
+ */
+export type AdultTheme = { id: string; label: string; tags: string; replaces?: string[]; reveal?: boolean }
 
 /** `step` of an old Mô tả tự nhiên (Z-Image / Anima, removed) image: not an SDXL prompt, the image tools treat it as outside */
 export const NATURAL = 'natural'

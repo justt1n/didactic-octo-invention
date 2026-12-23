@@ -151,6 +151,16 @@ const CAPTION = ['scene.action', 'scene.gaze', 'scene.place']
 
 /** `girls` value the Ngẫu nhiên tab sends for "any count" (field `girls` options otherwise). */
 export const ANY_GIRLS = 'random'
+/** `theme` value for "a different 18+ theme each image" (app.json adult_themes ids otherwise, '' = none). */
+export const ANY_THEME = 'random'
+/** `model` value for "a different checkpoint each image" ('' = the app default). */
+export const ANY_MODEL = '__random__'
+
+/** The 18+ theme a random form uses: the one picked, one drawn, or none. */
+const themeOf = (cfg: AppConfig, id: unknown, rng: Rng) => {
+  const all = cfg.adult_themes ?? []
+  return id === ANY_THEME && all.length ? pick(all, rng) : all.find((t) => t.id === id)
+}
 
 /**
  * Random picks for one builder under the rules above; labels of CAPTION attributes go into `caption`. An attribute
@@ -202,7 +212,18 @@ export function randomForm(cfg: AppConfig, user: Values, rng: Rng = Math.random)
   const extra = String(user.extra ?? '').trim()
   // what the extra text already says counts as taken: "rain" keeps a starry sky out
   const taken = picksOf(cfg, Object.fromEntries(Object.keys(cfg.builders).map((b) => [`b.${b}.extra`, extra])))
-  for (const b of ['character', 'outfit', 'scene']) if (cfg.builders[b]) v = applyBuilder(cfg.builders, b, v, randomState(cfg, b, rng, caption, taken))
+  // an 18+ theme brings its own tags for what it `replaces` (a whole builder, or builder.attr): those are not drawn
+  const theme = themeOf(cfg, user.theme, rng)
+  const drop = theme?.replaces ?? []
+  for (const b of ['character', 'outfit', 'scene']) {
+    if (!cfg.builders[b] || drop.includes(b)) continue
+    const only = drop.some((d) => d.startsWith(`${b}.`))
+      ? cfg.builders[b].attrs.map((a) => a.id).filter((a) => !SKIP[b]?.includes(a) && !drop.includes(`${b}.${a}`))
+      : undefined
+    v = applyBuilder(cfg.builders, b, v, randomState(cfg, b, rng, caption, taken, only))
+  }
+  if (drop.includes('outfit')) v.outfit = ''
+  if (theme) caption.unshift(theme.label)
   // an extra prompt asking for eye contact wins over the picked gaze
   const candid = v['b.scene.gaze'] !== 'viewer' && !/looking at viewer|eye contact/i.test(extra)
   const action = cfg.builders.scene?.attrs.find((a) => a.id === 'action')?.options.find((o) => o.id === v['b.scene.action'])?.tags
@@ -217,9 +238,10 @@ export function randomForm(cfg: AppConfig, user: Values, rng: Rng = Math.random)
     ...v,
     level: user.level ?? v.level,
     reveal_gain: user.reveal_gain ?? v.reveal_gain,
-    'toggle.reveal': user['toggle.reveal'] ?? v['toggle.reveal'],
+    // a theme that sets its own nudity turns the reveal tags off: "falling robe" fights "completely nude"
+    'toggle.reveal': theme?.reveal === false ? false : (user['toggle.reveal'] ?? v['toggle.reveal']),
     ...(girls ? { girls: girls.value } : {}),
-    scene: [v.scene, extra].filter(Boolean).join(', '),
+    scene: [theme?.tags, v.scene, extra].filter(Boolean).join(', '),
     step: 'random',
     // ×1.3 instead of ×1.5: −20% time, details hold at normal size (measured 2026-12-21); Tạo ảnh keeps ×1.5
     hires_scale: RANDOM_HIRES,
