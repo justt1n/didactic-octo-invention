@@ -1,6 +1,7 @@
 import { Dices, Wand2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { LevelPicker, Pills, PromptBox, RunButton } from '@/components/Controls'
+import { FileField } from '@/components/ModelPanel'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { Character } from '@/lib/comfy'
@@ -16,7 +17,7 @@ type Props = {
   /** save a reveal tier's tags from the level picker */
   editTier?: (i: number, tags: string) => Promise<void>
   chars: Character[]
-  /** level + reveal_gain + girls + extra prompt + count + char (saved character name, '' = random) + mode, remembered between visits */
+  /** level + reveal_gain + girls + extra prompt + count + char (saved character name, '' = random) + mode + size + model ('' = app default), remembered between visits */
   values: Values
   setValues: (v: Values) => void
   onGenerate: (count: number) => void
@@ -35,13 +36,15 @@ export function RandomPage({ cfg, editTier, chars, values, setValues, onGenerate
   const mode = String(values.mode ?? 'fast')
   // a character deleted since it was picked falls back to random
   const girls = cfg.fields.find((f) => f.id === 'girls')
+  const size = cfg.fields.find((f) => f.id === 'size')
+  const model = cfg.fields.find((f) => f.id === 'model')
   const char = chars.some((c) => c.name === values.char) ? String(values.char) : ANY
   return (
     <div className="space-y-5">
       <p className="text-muted-foreground text-sm">
-        Nhân vật (hoặc một nhân vật đã lưu), trang phục, bối cảnh, hành động, ánh mắt, góc máy và khổ ảnh đều bốc ngẫu nhiên. Bạn chỉ chỉnh độ gợi cảm và (tuỳ
-        chọn) thêm prompt bổ sung. Ảnh vẫn được lưu vào Thư viện (lọc "Ngẫu nhiên"). Nên tạo ở chế độ Nháp, đánh dấu yêu thích ảnh ưng rồi hoàn thiện riêng
-        chúng. Bấm "Dùng lại" để mang một ảnh sang Tạo ảnh chỉnh tiếp.
+        Nhân vật (hoặc một nhân vật đã lưu), trang phục, bối cảnh, hành động, ánh mắt, góc máy và khổ ảnh (trừ khi chọn sẵn) đều bốc ngẫu nhiên. Bạn chỉ chỉnh
+        độ gợi cảm và (tuỳ chọn) thêm prompt bổ sung. Ảnh vẫn được lưu vào Thư viện (lọc "Ngẫu nhiên"). Nên tạo ở chế độ Nháp, đánh dấu yêu thích ảnh ưng rồi
+        hoàn thiện riêng chúng. Bấm "Dùng lại" để mang một ảnh sang Tạo ảnh chỉnh tiếp.
       </p>
       <div className="space-y-2">
         <Label htmlFor="random-char">Nhân vật</Label>
@@ -74,6 +77,22 @@ export function RandomPage({ cfg, editTier, chars, values, setValues, onGenerate
           value={String(values.girls ?? girls.default)}
           onChange={(g) => setValues({ ...values, girls: g })}
         />
+      )}
+      {size?.options && (
+        <Pills
+          label="Khung ảnh"
+          options={[
+            { value: ANY, label: 'Ngẫu nhiên', title: 'Mỗi ảnh bốc một khung (không bốc khung dọc cho 2–3 cô)' },
+            ...size.options.map((o) => ({ value: o.value, label: o.label.split(' ')[0], title: o.label })),
+          ]}
+          value={size.options.some((o) => o.value === values.size) ? String(values.size) : ANY}
+          onChange={(s) => setValues({ ...values, size: s === ANY ? '' : s })}
+        />
+      )}
+      {model && (
+        <div className="w-full max-w-md">
+          <FileField f={model} value={String(values.model ?? '')} onChange={(m) => setValues({ ...values, model: m })} empty={`Mặc định (${model.default})`} />
+        </div>
       )}
       <LevelPicker cfg={cfg} values={values} setValues={setValues} editTier={editTier} />
       <div className="space-y-2">

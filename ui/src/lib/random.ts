@@ -225,7 +225,8 @@ export function randomForm(cfg: AppConfig, user: Values, rng: Rng = Math.random)
     hires_scale: RANDOM_HIRES,
     characterName: '',
     outfitName: '',
-    ...(size.length ? { size: pick(size, rng).value } : {}),
+    // a frame picked on the page wins (portrait included, even for 2–3 girls); otherwise drawn
+    ...(sizes.some((o) => o.value === user.size) ? { size: user.size } : size.length ? { size: pick(size, rng).value } : {}),
     seed: Math.floor(rng() * 2 ** 32),
     variation: 0,
     'toggle.candid': candid,

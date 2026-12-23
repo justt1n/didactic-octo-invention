@@ -142,6 +142,14 @@ const DEFAULTS_KEY = 'xianxia.form.defaults'
 // steps, CFG, sampler, scheduler last used with each checkpoint (lib/graph.ts withModelPrefs); mirrored to userdata like every xianxia.* key
 const MODEL_PREFS_KEY = 'xianxia.model.prefs'
 
+function readModelPrefs(): ModelPrefs {
+  try {
+    return JSON.parse(localStorage.getItem(MODEL_PREFS_KEY) ?? '{}')
+  } catch {
+    return {} // unreadable: start over
+  }
+}
+
 function restoreForm(cfg: AppConfig): Values {
   const fresh = defaults(cfg)
   let v: Values
@@ -419,12 +427,7 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
   // an updater applies to the form as it is then, not as it was before an await (typing meanwhile is kept)
   const setValues: SetValues = (v) =>
     setValuesRaw((prev) => {
-      let prefs: ModelPrefs = {}
-      try {
-        prefs = JSON.parse(localStorage.getItem(MODEL_PREFS_KEY) ?? '{}')
-      } catch {
-        /* unreadable: start over */
-      }
+      const prefs = readModelPrefs()
       const [next, nextPrefs] = withModelPrefs(prev, typeof v === 'function' ? v(prev) : v, prefs, cfg.model_presets)
       try {
         if (nextPrefs !== prefs) localStorage.setItem(MODEL_PREFS_KEY, JSON.stringify(nextPrefs))
@@ -897,7 +900,9 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
     const c = chars.find((x) => x.name === randomVals.char)
     const toggles = Object.fromEntries(Object.entries(randomMode?.toggles ?? {}).map(([t, on]) => [`toggle.${t}`, on]))
     const one = () => {
-      const v = randomForm(cfg, randomVals)
+      const drawn = randomForm(cfg, randomVals)
+      // a model picked on the page brings its own steps / CFG / sampler, like switching it in Tạo ảnh
+      const v = randomVals.model ? withModelPrefs(drawn, { ...drawn, model: randomVals.model }, readModelPrefs(), cfg.model_presets)[0] : drawn
       // a saved character keeps its face (seed + description); only the layout varies
       const form = c
         ? {

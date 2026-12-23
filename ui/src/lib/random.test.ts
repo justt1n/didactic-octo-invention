@@ -48,6 +48,13 @@ test('random images use hires ×1.3; reusing one in Tạo ảnh restores the def
   expect(reuseForm(cfg, f).hires_scale).toBe(defaults(cfg).hires_scale)
 })
 
+test('a frame picked on the page is kept, portrait included for 2 girls; an unknown one is drawn', () => {
+  const forms = Array.from({ length: 30 }, (_, i) => randomForm(cfg, { girls: '2', size: 'portrait' }, seeded(i + 1)))
+  expect(forms.every((f) => f.size === 'portrait')).toBe(true)
+  const drawn = Array.from({ length: 30 }, (_, i) => randomForm(cfg, { size: '' }, seeded(i + 1)))
+  expect(new Set(drawn.map((f) => f.size)).size).toBeGreaterThan(1)
+})
+
 test('girl count: picked or random per image, more than one never in a portrait frame', () => {
   expect(randomForm(cfg, { girls: '2' }, seeded(1)).girls).toBe('2')
   const any = Array.from({ length: 60 }, (_, i) => randomForm(cfg, { girls: 'random' }, seeded(i + 1)))
