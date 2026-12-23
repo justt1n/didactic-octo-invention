@@ -156,6 +156,7 @@ export function ThemesDialog({ cfg, defaults, edited, onSave, children }: Props 
   }
   const count = (t: Tab) => (t === 'themes' ? draft.themes.length : draft.parts[t].length)
   const kinds = [...new Set(draft.parts.place.flatMap((p) => p.kind ?? []))]
+  const counts = cfg.fields.find((f) => f.id === 'girls')?.options ?? []
 
   return (
     <Dialog open={open} onOpenChange={onOpen}>
@@ -208,6 +209,21 @@ export function ThemesDialog({ cfg, defaults, edited, onSave, children }: Props 
                             {label}
                           </label>
                         ))}
+                        <label className="flex items-center gap-1" title="Số người chủ đề cần; Theo form: dùng số người đang chọn">
+                          Số người
+                          <select
+                            className="bg-background rounded border px-1 py-0.5"
+                            value={t.girls ?? ''}
+                            onChange={(e) => patchTheme(i, { girls: e.target.value || undefined })}
+                          >
+                            <option value="">Theo form</option>
+                            {counts.map((o) => (
+                              <option key={o.value} value={o.value}>
+                                {o.label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
                         <label className="flex cursor-pointer items-center gap-1" title="Tắt tag của thanh độ gợi cảm: chủ đề tự đặt mức hở">
                           <input
                             type="checkbox"

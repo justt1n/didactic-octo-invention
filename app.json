@@ -434,7 +434,7 @@
       "group": "basic",
       "type": "select",
       "default": "1",
-      "hint": "1 cô: khoá đúng một người. 2–3 cô: mô tả họ làm gì với nhau ở ô mô tả chính.",
+      "hint": "1 cô: khoá đúng một người. 1 cô + 1 nam: cảnh có bạn diễn nam. 2–3 cô: mô tả họ làm gì với nhau ở ô mô tả chính.",
       "options": [
         {
           "value": "1",
@@ -443,6 +443,14 @@
             "120.value": "(1girl, solo:1.2)"
           },
           "negative": "multiple girls, 2girls, 3girls"
+        },
+        {
+          "value": "couple",
+          "label": "1 cô + 1 nam",
+          "set": {
+            "120.value": "(1girl, 1boy:1.2), hetero"
+          },
+          "negative": "multiple girls, 2girls, 3girls, multiple boys"
         },
         {
           "value": "2",

@@ -192,6 +192,7 @@ export function parseThemes(file: unknown): AdultTheme[] {
       tags: String(t.tags ?? ''),
       replaces: replaces ?? [],
       ...(t.reveal === true ? {} : { reveal: false }),
+      ...(typeof t.girls === 'string' && t.girls ? { girls: t.girls } : {}),
     }
   })
   errs.push(...themeErrors(themes))
@@ -222,7 +223,7 @@ export function withTheme(cfg: AppConfig, values: Values, theme: AdultTheme): Va
   const rest = drop.includes('scene.place') ? '' : prev && text.startsWith(prev) ? text.slice(prev.length).replace(/^,\s*/, '') : text
   const scene = [theme.tags, rest].filter(Boolean).join(', ')
   v = sceneB ? withExtra(cfg, sceneB, v, scene) : { ...v, scene }
-  return { ...v, theme_tags: theme.tags, ...(theme.reveal === false ? { 'toggle.reveal': false } : {}) }
+  return { ...v, theme_tags: theme.tags, ...(theme.reveal === false ? { 'toggle.reveal': false } : {}), ...(theme.girls ? { girls: theme.girls } : {}) }
 }
 
 /** Problems with an 18+ theme list, worded for the person editing it; empty when it is usable. */
@@ -394,7 +395,10 @@ export function randomForm(cfg: AppConfig, user: Values, rng: Rng = Math.random)
   const action = cfg.builders.scene?.attrs.find((a) => a.id === 'action')?.options.find((o) => o.id === v['b.scene.action'])?.tags
   if (action) v.scene = String(v.scene).replace(action, `(${action}:${ACTION_WEIGHT})`)
   const counts = cfg.fields.find((f) => f.id === 'girls')?.options ?? []
-  const girls = user.girls === ANY_GIRLS && counts.length ? pick(counts, rng) : counts.find((o) => o.value === String(user.girls ?? ''))
+  // "any count" draws 1–3 girls, never the couple; a theme that needs a partner sets its own
+  const wanted = theme?.girls ?? user.girls
+  const numeric = counts.filter((o) => /^\d+$/.test(o.value))
+  const girls = wanted === ANY_GIRLS && numeric.length ? pick(numeric, rng) : counts.find((o) => o.value === String(wanted ?? ''))
   // 2–3 girls need the width: no portrait frame
   const sizes = cfg.fields.find((f) => f.id === 'size')?.options ?? []
   const size = Number(girls?.value ?? 1) > 1 ? sizes.filter((o) => o.value !== 'portrait') : sizes

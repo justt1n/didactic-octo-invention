@@ -3,6 +3,7 @@ import { expect, test } from 'vitest'
 import { applyBuilder, buildPrompt, builderState, defaults, type AppConfig } from './graph'
 import { promptsOf } from './prompt'
 import {
+  ANY_GIRLS,
   ANY_MIX,
   ANY_THEME,
   CLASHES,
@@ -233,4 +234,16 @@ test('Tự ghép: one state, place, fitting pose and 0-2 details per image, neve
   expect(partsErrors({ ...parts, place: [...parts.place, { id: 'x', label: 'X', tags: 'x', kind: ['nowhere'] }] })[0]).toContain('X')
   expect(partsErrors({ ...parts, detail: [{ id: 'y', label: 'Y', tags: 'schoolgirl' }] })[0]).toContain('schoolgirl')
   expect(parseParts({}).place).toEqual([])
+})
+
+test('a theme that needs a partner sets the head count over the picked one; any-count never draws the couple', () => {
+  const t = { id: 'p', label: 'P', tags: 'cowgirl position', replaces: ['outfit', 'scene.pose', 'scene.action'], reveal: false, girls: 'couple' }
+  const c: AppConfig = { ...cfg, adult_themes: [t] }
+  const f = randomForm(c, { theme: 'p', girls: '1' }, seeded(3))
+  expect(f.girls).toBe('couple')
+  expect(String(buildPrompt(c, f)['120'].inputs.value)).toContain('1boy')
+  expect(withTheme(c, defaults(c), t).girls).toBe('couple')
+  const any = Array.from({ length: 200 }, (_, i) => randomForm(cfg, { girls: ANY_GIRLS }, seeded(i * 7919 + 1)).girls)
+  expect(new Set(any)).toEqual(new Set(['1', '2', '3']))
+  expect(parseThemes({ themes: [{ ...t, replaces: undefined }] })[0].girls).toBe('couple')
 })

@@ -87,9 +87,10 @@ export type AppConfig = {
 
 /**
  * One 18+ theme of the random tab: `tags` lead the scene prompt; what it `replaces` (a builder like "outfit", or
- * "scene.place") is not drawn; `reveal: false` turns the reveal tags off when the theme sets the nudity itself.
+ * "scene.place") is not drawn; `reveal: false` turns the reveal tags off when the theme sets the nudity itself; `girls`: the
+ * Số người option it needs ("couple": a male partner), over the one picked.
  */
-export type AdultTheme = { id: string; label: string; tags: string; replaces?: string[]; reveal?: boolean }
+export type AdultTheme = { id: string; label: string; tags: string; replaces?: string[]; reveal?: boolean; girls?: string }
 
 /**
  * Pieces of the Tự ghép mode: each image gets one state (what she wears), one place, one pose fitting that place and
