@@ -1,7 +1,8 @@
-import { Dices, Wand2 } from 'lucide-react'
+import { BookOpen, Dices, Wand2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { LevelPicker, Pills, PromptBox, RunButton } from '@/components/Controls'
 import { ok, shortModel, useFiles } from '@/components/ModelPanel'
+import { ThemesDialog, type ThemesProps } from '@/components/ThemesEditor'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { Character } from '@/lib/comfy'
@@ -15,6 +16,8 @@ const COUNTS = [1, 4, 8, 16]
 
 type Props = {
   cfg: AppConfig
+  /** the 18+ dictionary, opened from the Chủ đề 18+ row */
+  themesEdit: ThemesProps
   /** save a reveal tier's tags from the level picker */
   editTier?: (i: number, tags: string) => Promise<void>
   chars: Character[]
@@ -32,7 +35,7 @@ type Props = {
 }
 
 /** Everything random (character, outfit, place, action, gaze, framing); the user sets the reveal level and optional extra prompt. */
-export function RandomPage({ cfg, editTier, chars, values, setValues, onGenerate, secondsPerImage, favDrafts, onFinishFavorites, settled }: Props) {
+export function RandomPage({ cfg, themesEdit, editTier, chars, values, setValues, onGenerate, secondsPerImage, favDrafts, onFinishFavorites, settled }: Props) {
   const count = Number(values.count ?? 4)
   const mode = String(values.mode ?? 'fast')
   // a character deleted since it was picked falls back to random
@@ -108,24 +111,31 @@ export function RandomPage({ cfg, editTier, chars, values, setValues, onGenerate
       {themes.length > 0 && (
         <div className="space-y-2">
           <Label htmlFor="random-theme">Chủ đề 18+</Label>
-          <Select value={theme} onValueChange={(t) => setValues({ ...values, theme: t === OFF ? '' : t })}>
-            <SelectTrigger id="random-theme" className="w-64">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={OFF}>Tắt</SelectItem>
-              <SelectItem value={ANY_THEME}>Ngẫu nhiên (mỗi ảnh một chủ đề)</SelectItem>
-              {themes.map((t) => (
-                <SelectItem key={t.id} value={t.id}>
-                  {t.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="flex items-center gap-2">
+            <Select value={theme} onValueChange={(t) => setValues({ ...values, theme: t === OFF ? '' : t })}>
+              <SelectTrigger id="random-theme" className="w-64">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={OFF}>Tắt</SelectItem>
+                <SelectItem value={ANY_THEME}>Ngẫu nhiên (mỗi ảnh một chủ đề)</SelectItem>
+                {themes.map((t) => (
+                  <SelectItem key={t.id} value={t.id}>
+                    {t.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <ThemesDialog cfg={cfg} {...themesEdit}>
+              <Button variant="ghost" size="sm">
+                <BookOpen /> Từ điển ({themes.length})
+              </Button>
+            </ThemesDialog>
+          </div>
           {theme !== OFF && (
             <p className="text-muted-foreground text-xs">
               Chủ đề tự đặt độ hở, nên thanh độ gợi cảm bên dưới không áp dụng. Chủ đề thay luôn trang phục, địa điểm, tư thế nếu nó tự mô tả những phần đó; góc
-              máy, ánh sáng, ánh mắt vẫn bốc ngẫu nhiên. Sửa danh sách ở mục adult_themes trong app.json.
+              máy, ánh sáng, ánh mắt vẫn bốc ngẫu nhiên. Bấm Từ điển để xem, sửa hoặc thêm chủ đề.
             </p>
           )}
         </div>

@@ -1321,6 +1321,7 @@ function Studio({
         <>
           {clashAsk.dialog}
           <RandomPage
+            themesEdit={themes}
             editTier={editTier}
             cfg={cfg}
             chars={chars}
