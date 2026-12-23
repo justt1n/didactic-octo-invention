@@ -399,10 +399,11 @@ export function randomForm(cfg: AppConfig, user: Values, rng: Rng = Math.random)
   const wanted = theme?.girls ?? user.girls
   const numeric = counts.filter((o) => /^\d+$/.test(o.value))
   const girls = wanted === ANY_GIRLS && numeric.length ? pick(numeric, rng) : counts.find((o) => o.value === String(wanted ?? ''))
-  // 2–3 girls need the width: no portrait frame
+  // more than one person needs the width: no portrait frame
+  const many = !!girls && girls.value !== '1'
   const sizes = cfg.fields.find((f) => f.id === 'size')?.options ?? []
-  const size = Number(girls?.value ?? 1) > 1 ? sizes.filter((o) => o.value !== 'portrait') : sizes
-  if (Number(girls?.value ?? 1) > 1) caption.unshift(girls!.label)
+  const size = many ? sizes.filter((o) => o.value !== 'portrait') : sizes
+  if (many) caption.unshift(girls.label)
   return {
     ...v,
     level: user.level ?? v.level,

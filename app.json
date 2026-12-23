@@ -434,7 +434,7 @@
       "group": "basic",
       "type": "select",
       "default": "1",
-      "hint": "1 cô: khoá đúng một người. 1 cô + 1 nam: cảnh có bạn diễn nam. 2–3 cô: mô tả họ làm gì với nhau ở ô mô tả chính.",
+      "hint": "1 cô: khoá đúng một người. Có nam: bước sửa mặt dùng prompt trung tính để không nữ hoá mặt nam. Nhiều người: mô tả họ làm gì với nhau ở ô mô tả chính.",
       "options": [
         {
           "value": "1",
@@ -450,7 +450,26 @@
           "set": {
             "120.value": "(1girl, 1boy:1.2), hetero"
           },
-          "negative": "multiple girls, 2girls, 3girls, multiple boys"
+          "negative": "multiple girls, 2girls, 3girls, multiple boys",
+          "face": "{b}, semi-realistic, detailed face, sharp focus, (detailed eyes:1.1), natural skin texture"
+        },
+        {
+          "value": "1g2b",
+          "label": "1 cô + 2 nam",
+          "set": {
+            "120.value": "(1girl, 2boys:1.2), hetero, multiple boys"
+          },
+          "negative": "multiple girls, 2girls, 3girls, 3boys, 4boys, crowd",
+          "face": "{b}, semi-realistic, detailed face, sharp focus, (detailed eyes:1.1), natural skin texture"
+        },
+        {
+          "value": "1gmb",
+          "label": "1 cô + nhiều nam",
+          "set": {
+            "120.value": "(1girl, multiple boys:1.2), hetero, group"
+          },
+          "negative": "multiple girls, 2girls, 3girls",
+          "face": "{b}, semi-realistic, detailed face, sharp focus, (detailed eyes:1.1), natural skin texture"
         },
         {
           "value": "2",
@@ -459,6 +478,15 @@
             "120.value": "(2girls:1.2), multiple girls, interacting"
           },
           "negative": "3girls, 4girls, crowd"
+        },
+        {
+          "value": "2g1b",
+          "label": "2 cô + 1 nam",
+          "set": {
+            "120.value": "(2girls, 1boy:1.2), multiple girls, hetero"
+          },
+          "negative": "3girls, 4girls, multiple boys, crowd",
+          "face": "{b}, semi-realistic, detailed face, sharp focus, (detailed eyes:1.1), natural skin texture"
         },
         {
           "value": "3",

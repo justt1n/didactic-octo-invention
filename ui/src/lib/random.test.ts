@@ -247,3 +247,16 @@ test('a theme that needs a partner sets the head count over the picked one; any-
   expect(new Set(any)).toEqual(new Set(['1', '2', '3']))
   expect(parseThemes({ themes: [{ ...t, replaces: undefined }] })[0].girls).toBe('couple')
 })
+
+test('with men in the frame the face fix gets the neutral prompt (candid on or off), and the frame is never portrait', () => {
+  for (const girls of ['couple', '1g2b', '1gmb', '2g1b'])
+    for (const candid of [true, false]) {
+      const g = buildPrompt(cfg, { ...defaults(cfg), girls, 'toggle.candid': candid })
+      const face = String(g['12'].inputs.wildcard)
+      expect(face).not.toMatch(/female|woman|eyeliner|lips/)
+      expect(String(g['120'].inputs.value)).toMatch(/boy/)
+    }
+  expect(String(buildPrompt(cfg, { ...defaults(cfg), girls: '2' })['12'].inputs.wildcard)).toContain('adult woman')
+  const forms = Array.from({ length: 60 }, (_, i) => randomForm(cfg, { girls: '1g2b' }, seeded(i * 7919 + 1)))
+  expect(forms.every((f) => f.size !== 'portrait' && String(f.random_caption).startsWith('1 cô + 2 nam'))).toBe(true)
+})

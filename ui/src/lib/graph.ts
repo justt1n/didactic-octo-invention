@@ -36,8 +36,10 @@ export type Field = {
   /**
    * `negative`: added to the negative prompt while the option is picked (1 girl: no "multiple girls").
    * `match`: words of the model file name that pick the option when the field is "auto" (field quality).
+   * `face`: the face fix prompt (node 30 f_string) while picked, over the toggles: with men in the frame the fix
+   * redraws every face it finds, so the female face tags and the character description must not go on theirs.
    */
-  options?: { value: string; label: string; set: Record<string, unknown>; negative?: string; match?: string[] }[]
+  options?: { value: string; label: string; set: Record<string, unknown>; negative?: string; match?: string[]; face?: string }[]
 }
 
 /** The option a select field sends; "auto" takes the one whose `match` words are in the model file name (none: the template's own). */
@@ -317,6 +319,8 @@ export function buildPrompt(cfg: AppConfig, values: Values): Graph {
     values = { ...values, negative: [values.negative ?? cfg.fields.find((f) => f.id === 'negative')?.default, ...negs].filter(Boolean).join(', ') }
   fillFields(g, cfg.fields, values)
   applyToggles(g, cfg.toggles, values)
+  const face = cfg.fields.map((f) => optionOf(f, values)?.face).find(Boolean)
+  if (face && g['30']) g['30'].inputs.f_string = face
   // prompts typed by hand in "Prompt tổng" replace what the picks compose (an area edit keeps its own prompt)
   const hand = (k: string) => withoutMinorWords(String(values[k] ?? ''))
   if (hand('prompt_override') && !values.edit_image) for (const n of ['4', '63']) if (g[n]) g[n].inputs.text = hand('prompt_override')
