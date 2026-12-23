@@ -2,12 +2,31 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { applyBuilder, buildPrompt, builderState, defaults, type AppConfig } from './graph'
 import { promptsOf } from './prompt'
-import { ANY_THEME, CLASHES, parseThemes, themeErrors, withTheme, clashesOf, diversify, fixedForm, randomForm, undrawn } from './random'
+import {
+  ANY_MIX,
+  ANY_THEME,
+  CLASHES,
+  composeTheme,
+  parseParts,
+  parseThemes,
+  partsErrors,
+  themeErrors,
+  withTheme,
+  clashesOf,
+  diversify,
+  fixedForm,
+  randomForm,
+  undrawn,
+} from './random'
 import { minorWordsIn } from './reveal'
 
 const read = (f: string) => JSON.parse(readFileSync(new URL(`../../../${f}`, import.meta.url), 'utf8'))
 // the 18+ dictionary is its own file, merged in at page load (App.tsx)
-const cfg: AppConfig = { ...read('app.json'), adult_themes: parseThemes(read('config/adult_themes.json')) }
+const cfg: AppConfig = {
+  ...read('app.json'),
+  adult_themes: parseThemes(read('config/adult_themes.json')),
+  adult_parts: parseParts(read('config/adult_themes.json')),
+}
 // deterministic rng
 const seeded = (s: number) => () => (s = (s * 1664525 + 1013904223) % 2 ** 32) / 2 ** 32
 
@@ -186,4 +205,32 @@ test('a theme put on the Tạo ảnh form clears what it replaces and leads the 
   expect(a.outfitName).toBe('X')
   expect(typed(a)).toBe(`${lift.tags}, red umbrella`)
   expect(typed(withTheme(cfg, a, pull))).toBe(`${pull.tags}, red umbrella`)
+})
+
+test('Tự ghép: one state, place, fitting pose and 0-2 details per image, never a pose that needs another kind of place', () => {
+  const parts = cfg.adult_parts!
+  expect(partsErrors(parts)).toEqual([])
+  const forms = Array.from({ length: 300 }, (_, i) => randomForm(cfg, { theme: ANY_MIX }, seeded(i * 7919 + 1)))
+  expect(new Set(forms.map((f) => f.random_caption)).size).toBeGreaterThan(250)
+  for (const f of forms) {
+    const [state, place, pose, ...details] = String(f.random_caption).split(' · ')
+    const pl = parts.place.find((p) => p.label === place)!
+    const fit = (g: keyof typeof parts, label: string) => {
+      const p = parts[g].find((x) => x.label === label)!
+      expect(p).toBeDefined()
+      if (p.on) expect(p.on.some((k) => pl.kind!.includes(k))).toBe(true)
+    }
+    fit('state', state)
+    fit('pose', pose)
+    // details then the drawn gaze/place captions may follow; only dictionary details are checked
+    for (const d of details) if (parts.detail.some((x) => x.label === d)) fit('detail', d)
+    expect(f['toggle.reveal']).toBe(false)
+    expect(f.outfit).toBe('')
+    expect(String(f.scene).startsWith(parts.state.find((x) => x.label === state)!.tags)).toBe(true)
+  }
+  // no place without a fitting pose: none drawn
+  expect(composeTheme({ ...parts, place: [{ id: 'x', label: 'X', tags: 'x', kind: ['nowhere'] }] })).toBeUndefined()
+  expect(partsErrors({ ...parts, place: [...parts.place, { id: 'x', label: 'X', tags: 'x', kind: ['nowhere'] }] })[0]).toContain('X')
+  expect(partsErrors({ ...parts, detail: [{ id: 'y', label: 'Y', tags: 'schoolgirl' }] })[0]).toContain('schoolgirl')
+  expect(parseParts({}).place).toEqual([])
 })

@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { Character } from '@/lib/comfy'
 import type { AppConfig, Values } from '@/lib/graph'
-import { ANY_GIRLS, ANY_MODEL, ANY_THEME } from '@/lib/random'
+import { ANY_GIRLS, ANY_MIX, ANY_MODEL, ANY_THEME } from '@/lib/random'
 
 const ANY = '__random__'
 const OFF = '__off__'
@@ -45,7 +45,8 @@ export function RandomPage({ cfg, themesEdit, editTier, chars, values, setValues
   const char = chars.some((c) => c.name === values.char) ? String(values.char) : ANY
   const models = (useFiles('checkpoints') ?? []).filter((m) => ok(m))
   const themes = cfg.adult_themes ?? []
-  const theme = values.theme === ANY_THEME || themes.some((t) => t.id === values.theme) ? String(values.theme) : OFF
+  const mixable = !!cfg.adult_parts?.place.length
+  const theme = values.theme === ANY_THEME || (values.theme === ANY_MIX && mixable) || themes.some((t) => t.id === values.theme) ? String(values.theme) : OFF
   return (
     <div className="space-y-5">
       <p className="text-muted-foreground text-sm">
@@ -118,7 +119,8 @@ export function RandomPage({ cfg, themesEdit, editTier, chars, values, setValues
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={OFF}>Tắt</SelectItem>
-                <SelectItem value={ANY_THEME}>Ngẫu nhiên (mỗi ảnh một chủ đề)</SelectItem>
+                {mixable && <SelectItem value={ANY_MIX}>Tự ghép (mỗi ảnh một tổ hợp mới)</SelectItem>}
+                <SelectItem value={ANY_THEME}>Ngẫu nhiên trong {themes.length} chủ đề cố định</SelectItem>
                 {themes.map((t) => (
                   <SelectItem key={t.id} value={t.id}>
                     {t.label}

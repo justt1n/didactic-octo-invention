@@ -1,5 +1,5 @@
 {
-  "_doc": "18+ themes of the Ngẫu nhiên tab, loaded at page load (route /xianxia/adult_themes.json). Each image draws one theme (or uses the picked one): its tags lead the scene prompt, and what it replaces (a preset name below: builders or builder.attr) is not drawn. Themes turn the reveal tags off unless \"reveal\": true. Adult subjects only: no school or youth words; config/minor_words.json still filters every prompt and a theme holding a minor word is refused. Settings > Từ điển saves an edited copy to user/default/xianxia_themes.json, which replaces this file.",
+  "_doc": "18+ themes of the Ngẫu nhiên tab, loaded at page load (route /xianxia/adult_themes.json). Each image draws one theme (or uses the picked one): its tags lead the scene prompt, and what it replaces (a preset name below: builders or builder.attr) is not drawn. Themes turn the reveal tags off unless \"reveal\": true. Adult subjects only: no school or youth words; config/minor_words.json still filters every prompt and a theme holding a minor word is refused. Settings > Từ điển saves an edited copy to user/default/xianxia_themes.json, which replaces this file. parts: the Tự ghép mode builds a theme per image from one state (what she wears), one place, one pose fitting that place and 0-2 details. A place lists its kinds (bed, water, indoor, outdoor, ground, air); a state, pose or detail with \"on\" only goes with places of one of those kinds (none: any place).",
   "replaces": {
     "all": ["outfit", "scene.place", "scene.action", "scene.pose"],
     "indoor": ["outfit", "scene.place", "scene.action", "scene.pose", "scene.weather"],
@@ -44,5 +44,64 @@
     {"id": "lift", "label": "Vén váy", "replaces": "pose", "tags": "skirt lift, lifting own skirt, no panties, standing"},
     {"id": "pull", "label": "Kéo áo lệch", "replaces": "pose", "tags": "clothes pull, pulling own clothes, one breast out, nipples, standing"},
     {"id": "stretch", "label": "Vươn vai trên giường", "replaces": "indoor", "tags": "(completely nude:1.1), nipples, stretching, arms up, sitting, on bed, messy hair, indoors"}
-  ]
+  ],
+  "parts": {
+    "state": [
+      {"id": "nude", "label": "Khoả thân", "tags": "(completely nude:1.1), nipples"},
+      {"id": "towel", "label": "Quấn khăn", "tags": "naked towel, towel slipping, cleavage"},
+      {"id": "lingerie", "label": "Nội y ren", "tags": "lingerie, lace bra, lace panties, garter belt, lace thighhighs", "on": ["bed", "indoor"]},
+      {"id": "robe", "label": "Áo choàng mở", "tags": "open robe, silk robe, robe slipping off shoulders, nude under clothes, nipples, navel", "on": ["bed", "indoor", "ground"]},
+      {"id": "dudou", "label": "Chỉ mặc yếm", "tags": "red dudou, (bottomless:1.1), bare legs", "on": ["bed", "indoor", "ground"]},
+      {"id": "topless", "label": "Ngực trần", "tags": "topless, nipples, bare shoulders, silk skirt", "on": ["bed", "indoor", "ground", "water"]},
+      {"id": "wet", "label": "Ướt xuyên thấu", "tags": "wet clothes, white robe, see-through, clothes clinging to body, nipples visible through clothes", "on": ["water"]},
+      {"id": "shawl", "label": "Khoác lụa mỏng", "tags": "nude, sheer shawl, see-through shawl, draped silk, nipples visible through clothes"},
+      {"id": "ribbon", "label": "Lụa quấn thân", "tags": "naked ribbon, red silk ribbon wrapped around body"}
+    ],
+    "place": [
+      {"id": "bed", "label": "Giường lụa", "tags": "on bed, silk sheets, canopy bed, indoors", "kind": ["bed", "indoor"]},
+      {"id": "onsen", "label": "Suối nóng", "tags": "onsen, hot spring, rocks", "kind": ["water", "outdoor"]},
+      {"id": "tub", "label": "Bồn tắm gỗ", "tags": "wooden bathtub, flower petals on water, indoors", "kind": ["water", "indoor"]},
+      {"id": "waterfall", "label": "Dưới thác", "tags": "under waterfall, splashing, forest", "kind": ["water", "outdoor"]},
+      {"id": "lotus", "label": "Hồ sen", "tags": "lotus pond, lotus flowers", "kind": ["water", "outdoor"]},
+      {"id": "jade", "label": "Linh tuyền", "tags": "spirit spring, jade pool, mist, cave", "kind": ["water", "indoor"]},
+      {"id": "stream", "label": "Suối hoa đào", "tags": "by stream, sitting on rock, peach blossoms, rocks", "kind": ["ground", "outdoor"]},
+      {"id": "window", "label": "Bên cửa sổ", "tags": "windowsill, open window, indoors", "kind": ["ground", "indoor"]},
+      {"id": "mirror", "label": "Phòng gương", "tags": "bedroom, mirror, reflection, indoors", "kind": ["ground", "indoor"]},
+      {"id": "pavilion", "label": "Đình giữa hồ", "tags": "pavilion, lake, wooden floor, gauze curtains", "kind": ["ground", "outdoor"]},
+      {"id": "field", "label": "Bãi cỏ hoa", "tags": "flower field, on grass, outdoors", "kind": ["ground", "outdoor"]},
+      {"id": "garden", "label": "Vườn anh đào", "tags": "cherry blossoms, falling petals, garden, outdoors", "kind": ["ground", "outdoor"]},
+      {"id": "corridor", "label": "Hành lang cung điện", "tags": "palace corridor, pillars, red lanterns, indoors", "kind": ["ground", "indoor"]},
+      {"id": "sky", "label": "Giữa tầng mây", "tags": "sky, clouds, above clouds", "kind": ["air", "outdoor"]}
+    ],
+    "pose": [
+      {"id": "back", "label": "Nằm ngửa", "tags": "lying on back, arm above head", "on": ["bed", "ground"]},
+      {"id": "stomach", "label": "Nằm sấp", "tags": "lying on stomach, ass, feet up, crossed ankles", "on": ["bed", "ground"]},
+      {"id": "side", "label": "Nằm nghiêng", "tags": "lying on side, hand on own hip", "on": ["bed", "ground"]},
+      {"id": "spread", "label": "Dang chân", "tags": "lying on back, spread legs, pussy", "on": ["bed"]},
+      {"id": "fours", "label": "Bò trên giường", "tags": "all fours, looking back, ass", "on": ["bed"]},
+      {"id": "kneel", "label": "Quỳ", "tags": "kneeling, hands on own thighs", "on": ["bed", "ground"]},
+      {"id": "hugknees", "label": "Ngồi bó gối", "tags": "sitting, hugging own legs", "on": ["bed", "ground"]},
+      {"id": "sitback", "label": "Ngồi ngả người", "tags": "sitting, leaning back, arms behind back", "on": ["bed", "ground"]},
+      {"id": "stretch", "label": "Vươn vai", "tags": "stretching, arms up, sitting", "on": ["bed", "ground"]},
+      {"id": "meditate", "label": "Thiền", "tags": "meditating, lotus position, sitting, qi aura", "on": ["bed", "ground"]},
+      {"id": "stand", "label": "Đứng", "tags": "standing, contrapposto, hand in own hair", "on": ["ground"]},
+      {"id": "lean", "label": "Tựa lưng", "tags": "standing, leaning back against wall", "on": ["ground"]},
+      {"id": "lookback", "label": "Ngoái lại", "tags": "standing, looking back over shoulder, bare back", "on": ["ground", "water"]},
+      {"id": "soak", "label": "Ngâm nửa người", "tags": "partially submerged, sitting in water", "on": ["water"]},
+      {"id": "wade", "label": "Đứng trong nước", "tags": "standing in water, water droplets", "on": ["water"]},
+      {"id": "floatwater", "label": "Thả nổi", "tags": "floating on water, lying on back, floating hair", "on": ["water"]},
+      {"id": "floatair", "label": "Lơ lửng", "tags": "floating, midair, floating hair, arms spread", "on": ["air"]}
+    ],
+    "detail": [
+      {"id": "petals", "label": "Cánh hoa", "tags": "falling petals, flower petals"},
+      {"id": "steam", "label": "Hơi nước", "tags": "steam", "on": ["water"]},
+      {"id": "wethair", "label": "Tóc ướt", "tags": "wet hair, water droplets", "on": ["water"]},
+      {"id": "messy", "label": "Tóc rối", "tags": "messy hair", "on": ["bed"]},
+      {"id": "blush", "label": "Đỏ mặt", "tags": "blush, embarrassed"},
+      {"id": "candles", "label": "Nến", "tags": "candlelight, candles", "on": ["indoor"]},
+      {"id": "curtain", "label": "Màn lụa", "tags": "sheer curtains, gauze", "on": ["indoor", "bed"]},
+      {"id": "silk", "label": "Lụa bay", "tags": "floating ribbons, flowing silk"},
+      {"id": "jewelry", "label": "Trang sức thân", "tags": "body chain, gold jewelry"}
+    ]
+  }
 }

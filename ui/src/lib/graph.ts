@@ -81,6 +81,8 @@ export type AppConfig = {
   model_presets?: { match: string[]; values: Values }[]
   /** Ngẫu nhiên tab's 18+ dictionary: not in app.json, loaded from config/adult_themes.json (App.tsx, lib/random.ts parseThemes) */
   adult_themes?: AdultTheme[]
+  /** its Tự ghép pieces, from the same file */
+  adult_parts?: ThemeParts
 }
 
 /**
@@ -88,6 +90,16 @@ export type AppConfig = {
  * "scene.place") is not drawn; `reveal: false` turns the reveal tags off when the theme sets the nudity itself.
  */
 export type AdultTheme = { id: string; label: string; tags: string; replaces?: string[]; reveal?: boolean }
+
+/**
+ * Pieces of the Tự ghép mode: each image gets one state (what she wears), one place, one pose fitting that place and
+ * 0–2 details. A place lists its `kind`s (bed, water, indoor, outdoor, ground, air); a piece with `on` only goes with a
+ * place of one of those kinds (none: any place).
+ */
+export type ThemePart = { id: string; label: string; tags: string; kind?: string[]; on?: string[] }
+export type ThemeParts = { state: ThemePart[]; place: ThemePart[]; pose: ThemePart[]; detail: ThemePart[] }
+/** The 18+ dictionary: fixed themes and the Tự ghép pieces. */
+export type AdultDict = { themes: AdultTheme[]; parts: ThemeParts }
 
 /** `step` of an old Mô tả tự nhiên (Z-Image / Anima, removed) image: not an SDXL prompt, the image tools treat it as outside */
 export const NATURAL = 'natural'

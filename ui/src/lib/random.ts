@@ -1,5 +1,17 @@
 import { tagSet } from './prompt'
-import { applyBuilder, builderState, defaults, withExtra, type AdultTheme, type AppConfig, type BuilderState, type Values } from './graph'
+import {
+  applyBuilder,
+  builderState,
+  defaults,
+  withExtra,
+  type AdultTheme,
+  type AppConfig,
+  type BuilderState,
+  type AdultDict,
+  type ThemePart,
+  type ThemeParts,
+  type Values,
+} from './graph'
 import { minorWordsIn } from './reveal'
 
 /** Attribute rules for a fully random image; everything else in the builders is picked freely. */
@@ -154,6 +166,8 @@ const CAPTION = ['scene.action', 'scene.gaze', 'scene.place']
 export const ANY_GIRLS = 'random'
 /** `theme` value for "a different 18+ theme each image" (app.json adult_themes ids otherwise, '' = none). */
 export const ANY_THEME = 'random'
+/** `theme` value for "a theme pieced together each image" (Tự ghép, from the dictionary's parts). */
+export const ANY_MIX = 'mix'
 /** `model` value for "a different checkpoint each image" ('' = the app default). */
 export const ANY_MODEL = '__random__'
 
@@ -230,7 +244,87 @@ export function themeErrors(themes: AdultTheme[]): string[] {
 /** The 18+ theme a random form uses: the one picked, one drawn, or none. */
 const themeOf = (cfg: AppConfig, id: unknown, rng: Rng) => {
   const all = cfg.adult_themes ?? []
+  if (id === ANY_MIX) return cfg.adult_parts && composeTheme(cfg.adult_parts, rng)
   return id === ANY_THEME && all.length ? pick(all, rng) : all.find((t) => t.id === id)
+}
+
+const PART_GROUPS = ['state', 'place', 'pose', 'detail'] as const
+/** a piece goes with a place of these kinds */
+const fits = (p: ThemePart, kinds: string[]) => !p.on?.length || p.on.some((k) => kinds.includes(k))
+
+/**
+ * One Tự ghép theme: a place that has a fitting state and pose, then a state, a pose and 0–2 details that go with it.
+ * It replaces the outfit, place, pose and action (and the weather indoors) like a fixed theme; reveal tags off.
+ */
+export function composeTheme(parts: ThemeParts, rng: Rng = Math.random): AdultTheme | undefined {
+  const places = parts.place.filter((pl) => parts.state.some((x) => fits(x, pl.kind ?? [])) && parts.pose.some((x) => fits(x, pl.kind ?? [])))
+  if (!places.length) return undefined
+  const place = pick(places, rng)
+  const kinds = place.kind ?? []
+  const state = pick(
+    parts.state.filter((x) => fits(x, kinds)),
+    rng,
+  )
+  const pose = pick(
+    parts.pose.filter((x) => fits(x, kinds)),
+    rng,
+  )
+  const details = parts.detail.filter((x) => fits(x, kinds))
+  const picked: ThemePart[] = []
+  for (let n = Math.floor(rng() * 3); n > 0 && details.length; n--) picked.push(details.splice(Math.floor(rng() * details.length), 1)[0])
+  const all = [state, place, pose, ...picked]
+  return {
+    id: ANY_MIX,
+    label: all.map((x) => x.label).join(' · '),
+    tags: all.map((x) => x.tags).join(', '),
+    replaces: ['outfit', 'scene.place', 'scene.pose', 'scene.action', ...(kinds.includes('indoor') ? ['scene.weather'] : [])],
+    reveal: false,
+  }
+}
+
+/** Problems with the Tự ghép pieces, worded for the person editing them; empty when they are usable. */
+export function partsErrors(parts: ThemeParts): string[] {
+  const NAMES = { state: 'Trạng thái', place: 'Nơi chốn', pose: 'Tư thế', detail: 'Chi tiết' }
+  const errs: string[] = []
+  for (const g of PART_GROUPS) {
+    const ids = new Set<string>()
+    if (g !== 'detail' && !parts[g].length) errs.push(`${NAMES[g]}: cần ít nhất một mục.`)
+    parts[g].forEach((p, i) => {
+      const n = `${NAMES[g]} "${p.label.trim() || i + 1}"`
+      if (!p.label.trim()) errs.push(`${NAMES[g]} ${i + 1}: chưa có tên.`)
+      if (!p.tags.trim()) errs.push(`${n}: chưa có tag.`)
+      const banned = minorWordsIn(p.tags)
+      if (banned.length) errs.push(`${n}: tag có từ bị cấm (${banned.join(', ')}).`)
+      if (ids.has(p.id)) errs.push(`${n}: trùng mã "${p.id}".`)
+      ids.add(p.id)
+      if (g === 'place' && !p.kind?.length) errs.push(`${n}: chưa có loại (vd: bed, water, indoor).`)
+    })
+  }
+  for (const pl of parts.place)
+    if (pl.kind?.length && !parts.pose.some((x) => fits(x, pl.kind!))) errs.push(`Nơi chốn "${pl.label}": không tư thế nào hợp (${pl.kind.join(', ')}).`)
+  return errs
+}
+
+/** config/adult_themes.json "parts" → the Tự ghép pieces (empty groups when the file has none). Throws with every problem. */
+export function parseParts(file: unknown): ThemeParts {
+  const raw = ((file as { parts?: Record<string, unknown> } | null)?.parts ?? {}) as Record<string, unknown>
+  const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : undefined)
+  const parts = Object.fromEntries(
+    PART_GROUPS.map((g) => [
+      g,
+      (Array.isArray(raw[g]) ? (raw[g] as Record<string, unknown>[]) : []).map((x) => ({
+        id: String(x?.id ?? ''),
+        label: String(x?.label ?? ''),
+        tags: String(x?.tags ?? ''),
+        ...(list(x?.kind) ? { kind: list(x.kind) } : {}),
+        ...(list(x?.on) ? { on: list(x.on) } : {}),
+      })),
+    ]),
+  ) as ThemeParts
+  if (!PART_GROUPS.some((g) => parts[g].length)) return parts
+  const errs = partsErrors(parts)
+  if (errs.length) throw new Error(`config/adult_themes.json: ${errs.join(' ')}`)
+  return parts
 }
 
 /**
@@ -400,3 +494,9 @@ export function diversify(cfg: AppConfig, values: Values, rng: Rng = Math.random
     .replace(/,\s*$/, '')
   return { ...v, 'toggle.candid': candid, negative: candid ? `${neg}, ${NO_EYE_CONTACT}` : neg }
 }
+
+/** config/adult_themes.json → the whole 18+ dictionary (fixed themes and Tự ghép pieces). Throws with every problem. */
+export const parseDict = (file: unknown): AdultDict => ({ themes: parseThemes(file), parts: parseParts(file) })
+
+/** Problems with an edited dictionary (Settings), worded for the person editing it; empty when it is usable. */
+export const dictErrors = (d: AdultDict) => [...themeErrors(d.themes), ...partsErrors(d.parts)]

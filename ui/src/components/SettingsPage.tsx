@@ -10,7 +10,8 @@ import { Disclaimer } from '@/components/Disclaimer'
 import { RevealEditor } from '@/components/RevealEditor'
 import { ThemesEditor } from '@/components/ThemesEditor'
 import { probe, saveSettings, type Settings } from '@/lib/comfy'
-import type { AdultTheme, AppConfig, DefaultsOverride } from '@/lib/graph'
+import type { AppConfig, DefaultsOverride } from '@/lib/graph'
+import type { ThemesProps } from '@/components/ThemesEditor'
 import type { RevealTier } from '@/lib/reveal'
 
 type Props = {
@@ -19,7 +20,7 @@ type Props = {
   cfg: AppConfig
   reveal: { defaultTiers: RevealTier[]; edited: boolean; onTiers: (t: RevealTier[] | null) => void }
   defaults: { base: AppConfig; edited: boolean; onDefaults: (o: DefaultsOverride | null) => void }
-  themes: { defaultThemes: AdultTheme[]; edited: boolean; onThemes: (t: AdultTheme[] | null) => void }
+  themes: ThemesProps
   layout: Layout
   onLayout: (l: Layout) => void
 }

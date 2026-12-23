@@ -15,7 +15,7 @@ import { ExternalImages, SourceChoices, SourceInPanel, type ImageSource } from '
 import { ExternalDrop, ExternalGrid, type ExternalTool } from '@/components/ExternalPage'
 import { UpscalePage, type UpscaleRequest } from '@/components/UpscalePage'
 import { VaryPage, type VaryRequest } from '@/components/VaryPage'
-import { ANY_MODEL, fixedForm, parseThemes, randomForm, themeErrors } from '@/lib/random'
+import { ANY_MODEL, dictErrors, fixedForm, parseDict, randomForm } from '@/lib/random'
 import { ok as okModel } from '@/components/ModelPanel'
 import { promptsOf, tagSet } from '@/lib/prompt'
 import type { EditRequest } from '@/components/EditPanel'
@@ -88,7 +88,7 @@ import {
   stateFromRecord,
   inRunOrder,
   withCharacter,
-  type AdultTheme,
+  type AdultDict,
   type AppConfig,
   type DefaultsOverride,
   type TagsOverride,
@@ -200,8 +200,8 @@ export default function App() {
   const [overrides, setOverrides] = useState<DefaultsOverride | null>(null)
   // option tags / base text of the builders edited in the app (null: app.json's own)
   const [tags, setTags] = useState<TagsOverride | null>(null)
-  // 18+ themes edited in Settings (null: app.json's own)
-  const [themes, setThemes] = useState<AdultTheme[] | null>(null)
+  // 18+ dictionary edited in Settings (null: config/adult_themes.json's own)
+  const [dict, setDict] = useState<AdultDict | null>(null)
   const [loadError, setLoadError] = useState('')
 
   useEffect(() => {
@@ -215,15 +215,17 @@ export default function App() {
     const themesEdited = loadThemes().catch(() => null)
     // the 18+ dictionary: a missing or broken file only turns the themes off
     const themesFile = json('adult_themes.json')
-      .then(parseThemes)
-      .catch((e: Error) => (toast.warning(`Không nạp được từ điển chủ đề 18+. ${e.message}`), []))
+      .then(parseDict)
+      .catch((e: Error) => (toast.warning(`Không nạp được từ điển chủ đề 18+. ${e.message}`), null))
     Promise.all([app, edited, defs, tagsEdited, minor, themesEdited, themesFile])
-      .then(([c, r, d, t, , th, file]: [AppConfig, Awaited<typeof edited>, DefaultsOverride | null, TagsOverride | null, void, Awaited<typeof themesEdited>, AdultTheme[]]) => {
-        setBase({ ...c, adult_themes: file })
+      .then(([c, r, d, t, , th, file]: [AppConfig, Awaited<typeof edited>, DefaultsOverride | null, TagsOverride | null, void, Awaited<typeof themesEdited>, AdultDict | null]) => {
+        setBase({ ...c, adult_themes: file?.themes ?? [], adult_parts: file?.parts })
         setOverrides(d)
         setTags(t)
         // an edited list that no longer passes (e.g. a word added to the minor list since) is set aside
-        if (th && !themeErrors(th.themes).length) setThemes(th.themes)
+        // (an edit saved before Tự ghép existed has no parts: the file's own are kept)
+        const stored = th && { themes: th.themes ?? [], parts: th.parts ?? file?.parts ?? { state: [], place: [], pose: [], detail: [] } }
+        if (stored && !dictErrors(stored).length) setDict(stored)
         else if (th) toast.warning('Chủ đề 18+ đã sửa không còn hợp lệ, đang dùng mặc định. Mở Cài đặt để sửa lại.')
         // an edited list that no longer fits app.json (e.g. the scale got shorter) is set aside, not fatal
         if (r && !revealErrors(r.tiers, levelMaxOf(c)).length) setTiers(r.tiers)
@@ -234,8 +236,8 @@ export default function App() {
   const cfg = useMemo(
     () =>
       base &&
-      withDefaults(withTags({ ...base, ...(tiers ? { reveal: { ...base.reveal, tiers } } : {}), ...(themes ? { adult_themes: themes } : {}) }, tags), overrides),
-    [base, tiers, overrides, tags, themes],
+      withDefaults(withTags({ ...base, ...(tiers ? { reveal: { ...base.reveal, tiers } } : {}), ...(dict ? { adult_themes: dict.themes, adult_parts: dict.parts } : {}) }, tags), overrides),
+    [base, tiers, overrides, tags, dict],
   )
 
   if (loadError) return <p className="text-destructive p-8">Không đọc được cấu hình. {loadError}</p>
@@ -250,7 +252,11 @@ export default function App() {
       }}
       defaults={{ base, edited: overrides !== null, onDefaults: setOverrides }}
       tags={{ defaults: base.builders, override: tags, onTags: setTags }}
-      themes={{ defaultThemes: base.adult_themes ?? [], edited: themes !== null, onThemes: setThemes }}
+      themes={{
+        defaults: { themes: base.adult_themes ?? [], parts: base.adult_parts ?? { state: [], place: [], pose: [], detail: [] } },
+        edited: dict !== null,
+        onSave: setDict,
+      }}
     />
   )
 }
@@ -267,9 +273,9 @@ type DefaultsProps = {
 }
 
 type ThemesProps = {
-  defaultThemes: AdultTheme[]
+  defaults: AdultDict
   edited: boolean
-  onThemes: (t: AdultTheme[] | null) => void
+  onSave: (d: AdultDict | null) => void
 }
 
 type TagsProps = {

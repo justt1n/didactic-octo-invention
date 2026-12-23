@@ -1,5 +1,5 @@
 // Thin client for the ComfyUI HTTP + websocket API (same origin, see ../../__init__.py).
-import type { AdultTheme, DefaultsOverride, Graph, TagsOverride, Values } from './graph'
+import type { AdultDict, DefaultsOverride, Graph, TagsOverride, Values } from './graph'
 import type { RevealTier } from './reveal'
 
 // kept per tab across reloads: ComfyUI sends a job's progress only to the client that queued it, and the jobs this tab
@@ -82,9 +82,9 @@ export const loadReveal = () => readUser<RevealOverride | null>('xianxia_reveal.
 export const saveReveal = (r: RevealOverride) => writeUser('xianxia_reveal.json', r, 'bậc độ gợi cảm')
 export const resetReveal = () => deleteUser('xianxia_reveal.json', 'bậc độ gợi cảm')
 
-/** 18+ themes of the random tab edited in Settings; they replace app.json's adult_themes. null: app.json's own. */
-export const loadThemes = () => readUser<{ themes: AdultTheme[] } | null>('xianxia_themes.json', null, 'chủ đề 18+')
-export const saveThemes = (themes: AdultTheme[]) => writeUser('xianxia_themes.json', { themes }, 'chủ đề 18+')
+/** The 18+ dictionary edited in Settings; it replaces config/adult_themes.json. null: the file's own. */
+export const loadThemes = () => readUser<AdultDict | null>('xianxia_themes.json', null, 'chủ đề 18+')
+export const saveThemes = (d: AdultDict) => writeUser('xianxia_themes.json', d, 'chủ đề 18+')
 export const resetThemes = () => deleteUser('xianxia_themes.json', 'chủ đề 18+')
 
 /** Option tags / base text of the builders edited in the app. null: app.json's own. */
