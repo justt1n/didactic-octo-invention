@@ -8,8 +8,9 @@ import { Switch } from '@/components/ui/switch'
 import { DefaultsEditor } from '@/components/DefaultsEditor'
 import { Disclaimer } from '@/components/Disclaimer'
 import { RevealEditor } from '@/components/RevealEditor'
+import { ThemesEditor } from '@/components/ThemesEditor'
 import { probe, saveSettings, type Settings } from '@/lib/comfy'
-import type { AppConfig, DefaultsOverride } from '@/lib/graph'
+import type { AdultTheme, AppConfig, DefaultsOverride } from '@/lib/graph'
 import type { RevealTier } from '@/lib/reveal'
 
 type Props = {
@@ -18,6 +19,7 @@ type Props = {
   cfg: AppConfig
   reveal: { defaultTiers: RevealTier[]; edited: boolean; onTiers: (t: RevealTier[] | null) => void }
   defaults: { base: AppConfig; edited: boolean; onDefaults: (o: DefaultsOverride | null) => void }
+  themes: { defaultThemes: AdultTheme[]; edited: boolean; onThemes: (t: AdultTheme[] | null) => void }
   layout: Layout
   onLayout: (l: Layout) => void
 }
@@ -30,7 +32,7 @@ const LAYOUTS: [Layout, string, string][] = [
   ['classic', 'Cổ điển', 'Giao diện gốc: menu chữ, mọi thứ xếp dọc một trang'],
 ]
 
-export function SettingsPage({ settings, onSaved, cfg, reveal, defaults, layout, onLayout }: Props) {
+export function SettingsPage({ settings, onSaved, cfg, reveal, defaults, themes, layout, onLayout }: Props) {
   const [url, setUrl] = useState(settings.colabUrl)
   // settings load after a reload straight onto this page: take the stored URL, so "Lưu địa chỉ" cannot save an empty box over it
   const [loaded, setLoaded] = useState(settings.colabUrl)
@@ -136,6 +138,8 @@ export function SettingsPage({ settings, onSaved, cfg, reveal, defaults, layout,
       <DefaultsEditor cfg={cfg} {...defaults} />
 
       <RevealEditor cfg={cfg} {...reveal} />
+
+      <ThemesEditor cfg={cfg} {...themes} />
     </div>
   )
 }

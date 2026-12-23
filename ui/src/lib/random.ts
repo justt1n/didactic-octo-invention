@@ -1,5 +1,6 @@
 import { tagSet } from './prompt'
-import { applyBuilder, builderState, defaults, type AppConfig, type BuilderState, type Values } from './graph'
+import { applyBuilder, builderState, defaults, type AdultTheme, type AppConfig, type BuilderState, type Values } from './graph'
+import { minorWordsIn } from './reveal'
 
 /** Attribute rules for a fully random image; everything else in the builders is picked freely. */
 // the user's target look (cinematic 2.5D CG); other styles drift away from it
@@ -155,6 +156,22 @@ export const ANY_GIRLS = 'random'
 export const ANY_THEME = 'random'
 /** `model` value for "a different checkpoint each image" ('' = the app default). */
 export const ANY_MODEL = '__random__'
+
+/** Problems with an 18+ theme list, worded for the person editing it; empty when it is usable. */
+export function themeErrors(themes: AdultTheme[]): string[] {
+  const errs: string[] = []
+  const ids = new Set<string>()
+  themes.forEach((t, i) => {
+    const n = t.label.trim() || `Chủ đề ${i + 1}`
+    if (!t.label.trim()) errs.push(`Chủ đề ${i + 1}: chưa có tên.`)
+    if (!t.tags.trim()) errs.push(`${n}: chưa có tag.`)
+    const banned = minorWordsIn(t.tags)
+    if (banned.length) errs.push(`${n}: tag có từ bị cấm (${banned.join(', ')}).`)
+    if (ids.has(t.id)) errs.push(`${n}: trùng mã "${t.id}".`)
+    ids.add(t.id)
+  })
+  return errs
+}
 
 /** The 18+ theme a random form uses: the one picked, one drawn, or none. */
 const themeOf = (cfg: AppConfig, id: unknown, rng: Rng) => {

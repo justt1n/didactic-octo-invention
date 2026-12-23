@@ -1,5 +1,5 @@
 // Thin client for the ComfyUI HTTP + websocket API (same origin, see ../../__init__.py).
-import type { DefaultsOverride, Graph, TagsOverride, Values } from './graph'
+import type { AdultTheme, DefaultsOverride, Graph, TagsOverride, Values } from './graph'
 import type { RevealTier } from './reveal'
 
 // kept per tab across reloads: ComfyUI sends a job's progress only to the client that queued it, and the jobs this tab
@@ -81,6 +81,11 @@ export type RevealOverride = { tiers: RevealTier[] }
 export const loadReveal = () => readUser<RevealOverride | null>('xianxia_reveal.json', null, 'bậc độ gợi cảm')
 export const saveReveal = (r: RevealOverride) => writeUser('xianxia_reveal.json', r, 'bậc độ gợi cảm')
 export const resetReveal = () => deleteUser('xianxia_reveal.json', 'bậc độ gợi cảm')
+
+/** 18+ themes of the random tab edited in Settings; they replace app.json's adult_themes. null: app.json's own. */
+export const loadThemes = () => readUser<{ themes: AdultTheme[] } | null>('xianxia_themes.json', null, 'chủ đề 18+')
+export const saveThemes = (themes: AdultTheme[]) => writeUser('xianxia_themes.json', { themes }, 'chủ đề 18+')
+export const resetThemes = () => deleteUser('xianxia_themes.json', 'chủ đề 18+')
 
 /** Option tags / base text of the builders edited in the app. null: app.json's own. */
 export const loadTags = () => readUser<TagsOverride | null>('xianxia_tags.json', null, 'prompt ẩn')

@@ -23,7 +23,7 @@ flowchart LR
   subgraph engine["Image engine · ComfyUI in ./comfyui (installed by setup.sh, pinned)"]
     api["ComfyUI core API · :8188<br/>/prompt · /ws · /queue · /view<br/>/upload/image · /api/userdata"]
     run["Runs the graph<br/>core nodes + Impact-Pack + Subpack"]
-    user[("user/default/<br/>xianxia_characters.json<br/>xianxia_defaults.json<br/>xianxia_external.json<br/>xianxia_favorites.json<br/>xianxia_history.json<br/>xianxia_local.json<br/>xianxia_presets.json<br/>xianxia_reveal.json<br/>xianxia_scenes.json<br/>xianxia_settings.json<br/>xianxia_tags.json")]
+    user[("user/default/<br/>xianxia_characters.json<br/>xianxia_defaults.json<br/>xianxia_external.json<br/>xianxia_favorites.json<br/>xianxia_history.json<br/>xianxia_local.json<br/>xianxia_presets.json<br/>xianxia_reveal.json<br/>xianxia_scenes.json<br/>xianxia_settings.json<br/>xianxia_tags.json<br/>xianxia_themes.json")]
     models[("models/<br/>SemiRealMMv5.safetensors<br/>bbox/face_yolov8m.pt<br/>Hyper-SDXL-8steps-CFG-lora.safetensors")]
     out[("output/<br/>xianxia_app*.png")]
   end

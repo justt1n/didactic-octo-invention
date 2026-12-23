@@ -15,7 +15,7 @@ import { ExternalImages, SourceChoices, SourceInPanel, type ImageSource } from '
 import { ExternalDrop, ExternalGrid, type ExternalTool } from '@/components/ExternalPage'
 import { UpscalePage, type UpscaleRequest } from '@/components/UpscalePage'
 import { VaryPage, type VaryRequest } from '@/components/VaryPage'
-import { ANY_MODEL, fixedForm, randomForm } from '@/lib/random'
+import { ANY_MODEL, fixedForm, randomForm, themeErrors } from '@/lib/random'
 import { ok as okModel } from '@/components/ModelPanel'
 import { promptsOf, tagSet } from '@/lib/prompt'
 import type { EditRequest } from '@/components/EditPanel'
@@ -41,6 +41,7 @@ import {
   loadDefaults,
   loadExternal,
   loadTags,
+  loadThemes,
   loadReveal,
   saveReveal,
   saveTags,
@@ -87,6 +88,7 @@ import {
   stateFromRecord,
   inRunOrder,
   withCharacter,
+  type AdultTheme,
   type AppConfig,
   type DefaultsOverride,
   type TagsOverride,
@@ -198,6 +200,8 @@ export default function App() {
   const [overrides, setOverrides] = useState<DefaultsOverride | null>(null)
   // option tags / base text of the builders edited in the app (null: app.json's own)
   const [tags, setTags] = useState<TagsOverride | null>(null)
+  // 18+ themes edited in Settings (null: app.json's own)
+  const [themes, setThemes] = useState<AdultTheme[] | null>(null)
   const [loadError, setLoadError] = useState('')
 
   useEffect(() => {
@@ -208,11 +212,15 @@ export default function App() {
     const edited = loadReveal().catch(() => null)
     const defs = loadDefaults().catch(() => null)
     const tagsEdited = loadTags().catch(() => null)
-    Promise.all([app, edited, defs, tagsEdited, minor])
-      .then(([c, r, d, t]: [AppConfig, Awaited<typeof edited>, DefaultsOverride | null, TagsOverride | null, void]) => {
+    const themesEdited = loadThemes().catch(() => null)
+    Promise.all([app, edited, defs, tagsEdited, minor, themesEdited])
+      .then(([c, r, d, t, , th]: [AppConfig, Awaited<typeof edited>, DefaultsOverride | null, TagsOverride | null, void, Awaited<typeof themesEdited>]) => {
         setBase(c)
         setOverrides(d)
         setTags(t)
+        // an edited list that no longer passes (e.g. a word added to the minor list since) is set aside
+        if (th && !themeErrors(th.themes).length) setThemes(th.themes)
+        else if (th) toast.warning('Chủ đề 18+ đã sửa không còn hợp lệ, đang dùng mặc định. Mở Cài đặt để sửa lại.')
         // an edited list that no longer fits app.json (e.g. the scale got shorter) is set aside, not fatal
         if (r && !revealErrors(r.tiers, levelMaxOf(c)).length) setTiers(r.tiers)
         else if (r) toast.warning('Bậc độ gợi cảm đã sửa không còn hợp lệ, đang dùng mặc định. Mở Cài đặt để sửa lại.')
@@ -220,8 +228,10 @@ export default function App() {
       .catch((e) => setLoadError(String(e)))
   }, [])
   const cfg = useMemo(
-    () => base && withDefaults(withTags(tiers ? { ...base, reveal: { ...base.reveal, tiers } } : base, tags), overrides),
-    [base, tiers, overrides, tags],
+    () =>
+      base &&
+      withDefaults(withTags({ ...base, ...(tiers ? { reveal: { ...base.reveal, tiers } } : {}), ...(themes ? { adult_themes: themes } : {}) }, tags), overrides),
+    [base, tiers, overrides, tags, themes],
   )
 
   if (loadError) return <p className="text-destructive p-8">Không đọc được cấu hình. {loadError}</p>
@@ -236,6 +246,7 @@ export default function App() {
       }}
       defaults={{ base, edited: overrides !== null, onDefaults: setOverrides }}
       tags={{ defaults: base.builders, override: tags, onTags: setTags }}
+      themes={{ defaultThemes: base.adult_themes ?? [], edited: themes !== null, onThemes: setThemes }}
     />
   )
 }
@@ -251,13 +262,31 @@ type DefaultsProps = {
   onDefaults: (o: DefaultsOverride | null) => void
 }
 
+type ThemesProps = {
+  defaultThemes: AdultTheme[]
+  edited: boolean
+  onThemes: (t: AdultTheme[] | null) => void
+}
+
 type TagsProps = {
   defaults: AppConfig['builders']
   override: TagsOverride | null
   onTags: (t: TagsOverride) => void
 }
 
-function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig; reveal: RevealProps; defaults: DefaultsProps; tags: TagsProps }) {
+function Studio({
+  cfg,
+  reveal,
+  defaults: defaultsEdit,
+  tags,
+  themes,
+}: {
+  cfg: AppConfig
+  reveal: RevealProps
+  defaults: DefaultsProps
+  tags: TagsProps
+  themes: ThemesProps
+}) {
   // a reveal tier's tags edited from a page's Độ hở menu: saved like the Settings editor saves the whole list
   const editTier = async (i: number, tags: string) => {
     const tiers = cfg.reveal.tiers.map((t, j) => (j === i ? { ...t, tags } : t))
@@ -1391,6 +1420,7 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
       cfg={cfg}
       reveal={reveal}
       defaults={defaultsEdit}
+      themes={themes}
       layout={layout}
       onLayout={(l) => setUi({ layout: l })}
     />

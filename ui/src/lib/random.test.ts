@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { applyBuilder, buildPrompt, builderState, defaults, type AppConfig } from './graph'
 import { promptsOf } from './prompt'
-import { ANY_THEME, CLASHES, clashesOf, diversify, fixedForm, randomForm, undrawn } from './random'
+import { ANY_THEME, CLASHES, themeErrors, clashesOf, diversify, fixedForm, randomForm, undrawn } from './random'
 import { minorWordsIn, setMinorWords } from './reveal'
 
 const cfg: AppConfig = JSON.parse(readFileSync(new URL('../../../app.json', import.meta.url), 'utf8'))
@@ -139,4 +139,14 @@ test('18+ themes lead the scene, replace what they describe, turn the reveal tag
   }
   // no theme: as before
   expect(randomForm(cfg, {}, seeded(1)).scene).toBe(randomForm(cfg, { theme: '' }, seeded(1)).scene)
+})
+
+test('an edited 18+ theme list is refused with a minor word, an empty name or tag, or a repeated id', () => {
+  const themes = cfg.adult_themes ?? []
+  expect(themeErrors(themes)).toEqual([])
+  const t = { id: 'x', label: 'X', tags: 'nude' }
+  expect(themeErrors([{ ...t, tags: 'nude, schoolgirl' }])[0]).toContain('schoolgirl')
+  expect(themeErrors([{ ...t, label: ' ' }])).toHaveLength(1)
+  expect(themeErrors([{ ...t, tags: '' }])).toHaveLength(1)
+  expect(themeErrors([t, t])).toHaveLength(1)
 })
