@@ -44,6 +44,7 @@ import {
   saveReveal,
   saveTags,
   loadSettings,
+  clientId,
   otherJobs,
   probe,
   pushInput,
@@ -567,7 +568,26 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
     let last = new Set<string>()
     const poll = () =>
       otherJobs((id) => posting.current.has(id) || jobsRef.current.some((j) => j.id === id && !j.base))
-        .then((js) => {
+        .then((all) => {
+          // this tab's own jobs from before a reload: tracked again as ours (same client id, so the socket gets their events)
+          const mine = all.filter((j) => j.params && j.client === clientId)
+          if (mine.length)
+            setJobs((old) => [
+              ...mine
+                .filter((j) => !old.some((x) => x.id === j.id))
+                .map(
+                  (j): Job => ({
+                    id: j.id,
+                    params: j.params!,
+                    stageNodes: inRunOrder(j.prompt, Object.keys(cfg.stages).filter((n) => n in j.prompt)),
+                    status: j.running ? 'running' : 'queued',
+                    images: [],
+                    ...(j.running && { startedAt: Date.now() }),
+                  }),
+                ),
+              ...old,
+            ])
+          const js = all.filter((j) => !mine.includes(j))
           const now = new Set(js.map((j) => j.id))
           // one finished: its image may be in the library now
           if ([...last].some((id) => !now.has(id))) void refreshGallery()
@@ -582,7 +602,7 @@ function Studio({ cfg, reveal, defaults: defaultsEdit, tags }: { cfg: AppConfig;
     poll()
     const t = setInterval(poll, 2000)
     return () => clearInterval(t)
-  }, [refreshGallery])
+  }, [refreshGallery, cfg.stages])
 
   // images already copied to a remote GPU this session ("base|path")
   const pushed = useRef(new Set<string>())

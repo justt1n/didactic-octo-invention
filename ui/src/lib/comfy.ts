@@ -2,7 +2,18 @@
 import type { DefaultsOverride, Graph, TagsOverride, Values } from './graph'
 import type { RevealTier } from './reveal'
 
-export const clientId = crypto.randomUUID()
+// kept per tab across reloads: ComfyUI sends a job's progress only to the client that queued it, and the jobs this tab
+// queued before a reload are taken back (App.tsx) instead of showing as Ngoài app.
+// ponytail: a duplicated tab copies sessionStorage and shares the id; ComfyUI then sends events to the newer socket only
+export const clientId = (() => {
+  try {
+    const id = sessionStorage.getItem('xianxia.clientId') ?? crypto.randomUUID()
+    sessionStorage.setItem('xianxia.clientId', id)
+    return id
+  } catch {
+    return crypto.randomUUID()
+  }
+})()
 
 export type ImageRef = { filename: string; subfolder: string; type: string }
 
@@ -151,18 +162,26 @@ export async function jobState(id: string, base = ''): Promise<JobState | null> 
  * A job on this machine's queue that this tab did not queue (ComfyUI editor, scripts, another tab). ComfyUI sends a
  * job's events only to the client that queued it, so these are polled: /queue, plus /xianxia/progress for the step.
  */
-export type OtherJob = { id: string; running: boolean; prompt: Graph; params?: Values; node?: string | null; value?: number; max?: number }
+export type OtherJob = {
+  id: string
+  running: boolean
+  prompt: Graph
+  params?: Values
+  /** client that queued it: ours means this tab queued it before a reload */
+  client?: string
+  node?: string | null
+  value?: number
+  max?: number
+}
 
 export async function otherJobs(own: (id: string) => boolean): Promise<OtherJob[]> {
   const res = await fetch('/queue')
   if (!res.ok) throw new ComfyError(`HTTP ${res.status}`)
   const q: { queue_running: unknown[][]; queue_pending: unknown[][] } = await res.json()
-  const item = (x: unknown[], running: boolean): OtherJob => ({
-    id: String(x[1]),
-    running,
-    prompt: x[2] as Graph,
-    params: (x[3] as { extra_pnginfo?: { app_params?: Values } } | undefined)?.extra_pnginfo?.app_params,
-  })
+  const item = (x: unknown[], running: boolean): OtherJob => {
+    const extra = x[3] as { client_id?: string; extra_pnginfo?: { app_params?: Values } } | undefined
+    return { id: String(x[1]), running, prompt: x[2] as Graph, params: extra?.extra_pnginfo?.app_params, client: extra?.client_id }
+  }
   const jobs = [...q.queue_running.map((x) => item(x, true)), ...q.queue_pending.map((x) => item(x, false))].filter((j) => !own(j.id))
   const run = jobs.find((j) => j.running)
   if (run) {
