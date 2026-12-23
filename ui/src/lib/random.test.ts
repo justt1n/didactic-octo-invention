@@ -2,10 +2,12 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { applyBuilder, buildPrompt, builderState, defaults, type AppConfig } from './graph'
 import { promptsOf } from './prompt'
-import { ANY_THEME, CLASHES, themeErrors, clashesOf, diversify, fixedForm, randomForm, undrawn } from './random'
-import { minorWordsIn, setMinorWords } from './reveal'
+import { ANY_THEME, CLASHES, parseThemes, themeErrors, clashesOf, diversify, fixedForm, randomForm, undrawn } from './random'
+import { minorWordsIn } from './reveal'
 
-const cfg: AppConfig = JSON.parse(readFileSync(new URL('../../../app.json', import.meta.url), 'utf8'))
+const read = (f: string) => JSON.parse(readFileSync(new URL(`../../../${f}`, import.meta.url), 'utf8'))
+// the 18+ dictionary is its own file, merged in at page load (App.tsx)
+const cfg: AppConfig = { ...read('app.json'), adult_themes: parseThemes(read('config/adult_themes.json')) }
 // deterministic rng
 const seeded = (s: number) => () => (s = (s * 1664525 + 1013904223) % 2 ** 32) / 2 ** 32
 
@@ -116,7 +118,6 @@ test('semi-random warns only about picks that stay: a redrawn gaze never clashes
 })
 
 test('18+ themes lead the scene, replace what they describe, turn the reveal tags off, and stay adult-only', () => {
-  setMinorWords(JSON.parse(readFileSync(new URL('../../../config/minor_words.json', import.meta.url), 'utf8')))
   const themes = cfg.adult_themes ?? []
   expect(themes.length).toBeGreaterThan(10)
   for (const t of themes) {
@@ -149,4 +150,15 @@ test('an edited 18+ theme list is refused with a minor word, an empty name or ta
   expect(themeErrors([{ ...t, label: ' ' }])).toHaveLength(1)
   expect(themeErrors([{ ...t, tags: '' }])).toHaveLength(1)
   expect(themeErrors([t, t])).toHaveLength(1)
+})
+
+test('the theme file: replaces presets expand, reveal defaults off, a bad file is refused', () => {
+  const file = read('config/adult_themes.json')
+  const t = parseThemes(file)
+  expect(t).toEqual(cfg.adult_themes)
+  expect(t.every((x) => x.replaces!.length > 0 && x.reveal === false)).toBe(true)
+  expect(parseThemes({ themes: [{ id: 'a', label: 'A', tags: 'nude', reveal: true }] })[0].reveal).toBeUndefined()
+  expect(() => parseThemes({ themes: [{ id: 'a', label: 'A', tags: 'nude', replaces: 'nope' }] })).toThrow('nope')
+  expect(() => parseThemes({ themes: [{ id: 'a', label: 'A', tags: 'nude, schoolgirl' }] })).toThrow('schoolgirl')
+  expect(() => parseThemes({})).toThrow('themes')
 })

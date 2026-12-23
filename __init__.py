@@ -40,6 +40,12 @@ async def minor_words(request):
     return web.FileResponse(os.path.join(HERE, "config", "minor_words.json"), headers={"Cache-Control": "no-cache"})
 
 
+@routes.get("/xianxia/adult_themes.json")
+async def adult_themes(request):
+    # the Ngẫu nhiên tab's 18+ dictionary; read per request like the files above
+    return web.FileResponse(os.path.join(HERE, "config", "adult_themes.json"), headers={"Cache-Control": "no-cache"})
+
+
 def _is_app_png(name):
     """A bare filename of this app's own output PNGs: no paths, no other prefixes."""
     with open(os.path.join(HERE, "app.json"), encoding="utf-8") as f:

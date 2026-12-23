@@ -15,7 +15,7 @@ import { ExternalImages, SourceChoices, SourceInPanel, type ImageSource } from '
 import { ExternalDrop, ExternalGrid, type ExternalTool } from '@/components/ExternalPage'
 import { UpscalePage, type UpscaleRequest } from '@/components/UpscalePage'
 import { VaryPage, type VaryRequest } from '@/components/VaryPage'
-import { ANY_MODEL, fixedForm, randomForm, themeErrors } from '@/lib/random'
+import { ANY_MODEL, fixedForm, parseThemes, randomForm, themeErrors } from '@/lib/random'
 import { ok as okModel } from '@/components/ModelPanel'
 import { promptsOf, tagSet } from '@/lib/prompt'
 import type { EditRequest } from '@/components/EditPanel'
@@ -213,9 +213,13 @@ export default function App() {
     const defs = loadDefaults().catch(() => null)
     const tagsEdited = loadTags().catch(() => null)
     const themesEdited = loadThemes().catch(() => null)
-    Promise.all([app, edited, defs, tagsEdited, minor, themesEdited])
-      .then(([c, r, d, t, , th]: [AppConfig, Awaited<typeof edited>, DefaultsOverride | null, TagsOverride | null, void, Awaited<typeof themesEdited>]) => {
-        setBase(c)
+    // the 18+ dictionary: a missing or broken file only turns the themes off
+    const themesFile = json('adult_themes.json')
+      .then(parseThemes)
+      .catch((e: Error) => (toast.warning(`Không nạp được từ điển chủ đề 18+. ${e.message}`), []))
+    Promise.all([app, edited, defs, tagsEdited, minor, themesEdited, themesFile])
+      .then(([c, r, d, t, , th, file]: [AppConfig, Awaited<typeof edited>, DefaultsOverride | null, TagsOverride | null, void, Awaited<typeof themesEdited>, AdultTheme[]]) => {
+        setBase({ ...c, adult_themes: file })
         setOverrides(d)
         setTags(t)
         // an edited list that no longer passes (e.g. a word added to the minor list since) is set aside

@@ -79,7 +79,7 @@ export type AppConfig = {
   workflow: Graph
   /** shipped per-model settings: a model never tuned here gets `values` when its file name contains a `match` word */
   model_presets?: { match: string[]; values: Values }[]
-  /** Ngẫu nhiên tab's 18+ dictionary (lib/random.ts randomForm) */
+  /** Ngẫu nhiên tab's 18+ dictionary: not in app.json, loaded from config/adult_themes.json (App.tsx, lib/random.ts parseThemes) */
   adult_themes?: AdultTheme[]
 }
 

@@ -157,6 +157,34 @@ export const ANY_THEME = 'random'
 /** `model` value for "a different checkpoint each image" ('' = the app default). */
 export const ANY_MODEL = '__random__'
 
+/**
+ * config/adult_themes.json → theme list. The file names its `replaces` lists once (presets) and leaves `reveal` out
+ * (themes set the nudity themselves: reveal tags off unless `"reveal": true`). Throws with every problem.
+ */
+export function parseThemes(file: unknown): AdultTheme[] {
+  const f = file as { replaces?: Record<string, string[]>; themes?: unknown[] } | null
+  if (!Array.isArray(f?.themes)) throw new Error('config/adult_themes.json: thiếu danh sách "themes".')
+  const presets = f.replaces ?? {}
+  const errs: string[] = []
+  const themes = f.themes.map((x, i) => {
+    const t = (x ?? {}) as Record<string, unknown>
+    const r = t.replaces
+    const replaces = typeof r === 'string' ? presets[r] : Array.isArray(r) ? (r as string[]) : []
+    if (typeof r === 'string' && !replaces) errs.push(`chủ đề ${i + 1}: không có bộ replaces "${r}".`)
+    if (typeof t.id !== 'string' || !t.id) errs.push(`chủ đề ${i + 1}: thiếu "id".`)
+    return {
+      id: String(t.id ?? ''),
+      label: String(t.label ?? ''),
+      tags: String(t.tags ?? ''),
+      replaces: replaces ?? [],
+      ...(t.reveal === true ? {} : { reveal: false }),
+    }
+  })
+  errs.push(...themeErrors(themes))
+  if (errs.length) throw new Error(`config/adult_themes.json: ${errs.join(' ')}`)
+  return themes
+}
+
 /** Problems with an 18+ theme list, worded for the person editing it; empty when it is usable. */
 export function themeErrors(themes: AdultTheme[]): string[] {
   const errs: string[] = []
